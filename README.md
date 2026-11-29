@@ -10,6 +10,12 @@
 
 ## What's New (mp3wizard fork)
 
+### Upstream sync (v0.16.11 — November 2026)
+- **Fixes:** Chrome login and headless authentication drain browser error output, so a noisy Chrome process keeps running; startup failures report the latest message from a bounded 64 KiB buffer, and shutdown waits for Chrome to exit after a force-stop (#428, thanks @FFXFF1).
+- One merge conflict in `utils/cdp.py`, resolved with upstream's behaviour plus the fork's security notes.
+- Security scan post-merge: no code, dependency or secret findings at Medium or above — [`docs/security-scan-report-2026-11-29.md`](docs/security-scan-report-2026-11-29.md)
+- Codex review of the merge: no new defect. Earlier findings stay open (5 Medium from 11-28; 1 High, 4 Medium, 1 Low from 11-27).
+
 ### Upstream sync (v0.16.10 — November 2026)
 - **Fixes:** Drive viewer downloads ask you to sign in again on a Google sign-in page or HTTP 401, and each viewer redirect is checked against trusted HTTPS Google hosts before it is sent (#425, thanks @FFXFF1).
 - **Other:** CLI/MCP parity tests work with Typer 0.29+ (#426, #427, thanks @goranai).
