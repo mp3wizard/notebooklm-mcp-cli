@@ -16,10 +16,12 @@ import platform
 import re
 import shutil
 import subprocess  # nosec B404 — required to launch Chrome/Chromium for CDP authentication; chrome_path validated by shutil.which()
+import sys
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 from urllib.parse import quote, urlparse
 
 from httpx import Client, HTTPTransport
@@ -134,28 +136,100 @@ def _cdp_http_base(port: int) -> str:
     return f"http://127.0.0.1:{port}"
 
 
-def _summarize_browser_startup_failure(process: subprocess.Popen | None) -> str | None:
-    """Best-effort summary when the launched browser exits before CDP is ready."""
-    if process is None or process.poll() is None:
+_STARTUP_STDERR_TAIL_BYTES = 65536
+
+
+def _stderr_pipe_reader(fd: int) -> Callable[[int], bytes | None]:
+    """Return None when no data is available and empty bytes at EOF."""
+    if sys.platform == "win32":
+        # Python 3.11 cannot set anonymous Windows pipes to nonblocking mode.
+        import _winapi
+        import msvcrt
+
+        handle = msvcrt.get_osfhandle(fd)
+
+        def read_windows(size: int) -> bytes | None:
+            # The penultimate result is the available byte count.
+            available = _winapi.PeekNamedPipe(handle, 0)[-2]
+            return os.read(fd, min(size, available)) if available else None
+
+        return read_windows
+
+    os.set_blocking(fd, False)
+
+    def read_nonblocking(size: int) -> bytes | None:
+        try:
+            return os.read(fd, size)
+        except BlockingIOError:
+            return None
+
+    return read_nonblocking
+
+
+class _ChromeStderrCapture:
+    """Drain Chrome's stderr and keep only its most recent diagnostic bytes."""
+
+    def __init__(self, stream: IO[bytes]) -> None:
+        self._stream = stream
+        self._read_available = _stderr_pipe_reader(stream.fileno())
+        self._tail = bytearray()
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._drain, name="nlm-chrome-stderr", daemon=True)
+        self._thread.start()
+
+    def _drain(self) -> None:
+        with self._stream, contextlib.suppress(OSError):
+            final_bytes = _STARTUP_STDERR_TAIL_BYTES
+            while final_bytes > 0:
+                stopping = self._stop.is_set()
+                chunk = self._read_available(min(8192, final_bytes))
+                if chunk:
+                    self._tail.extend(chunk)
+                    del self._tail[:-_STARTUP_STDERR_TAIL_BYTES]
+                    if stopping:
+                        # A descendant can keep writing after the launcher exits.
+                        final_bytes -= len(chunk)
+                elif stopping or chunk == b"":
+                    return
+                else:
+                    self._stop.wait(0.01)
+
+    def close(self) -> None:
+        self._stop.set()
+        self._thread.join()
+
+    def finish(self) -> bytes:
+        self.close()
+        return bytes(self._tail)
+
+
+def _close_process_streams(process: subprocess.Popen[bytes]) -> None:
+    """Stop the stderr reader before closing any attached pipes."""
+    capture = getattr(process, "_nlm_stderr_capture", None)
+    if capture is not None:
+        capture.close()
+        process._nlm_stderr_capture = None  # type: ignore[attr-defined]
+    for stream in (process.stdout, process.stderr):
+        if stream is not None:
+            with contextlib.suppress(Exception):
+                stream.close()
+
+
+def _summarize_browser_startup_failure(process: subprocess.Popen[bytes] | None) -> str | None:
+    """Finish capturing stderr and report its last line after the launcher exits."""
+    if process is None:
+        return None
+    exit_code = process.poll()
+    if exit_code is None:
         return None
 
-    exit_code = process.poll()
-    if process.stderr is None:
-        return f"Process exited with code {exit_code}"
-
-    try:
-        stderr = process.stderr.read().decode("utf-8", errors="replace").strip()
-    except Exception:
-        return f"Process exited with code {exit_code}"
-
-    if not stderr:
-        return f"Process exited with code {exit_code}"
-
-    lines = [line.strip() for line in stderr.splitlines() if line.strip()]
-    if not lines:
-        return f"Process exited with code {exit_code}"
-
-    return f"Exit code {exit_code}: {lines[-1]}"
+    capture = getattr(process, "_nlm_stderr_capture", None)
+    if capture is not None:
+        stderr = capture.finish().decode("utf-8", errors="replace")
+        for line in reversed(stderr.splitlines()):
+            if line.strip():
+                return f"Exit code {exit_code}: {line.strip()}"
+    return f"Process exited with code {exit_code}"
 
 
 # =============================================================================
@@ -983,10 +1057,7 @@ def launch_chrome_process(
     if headless:
         args.append("--headless=new")
 
-    kwargs: dict[str, Any] = {
-        "stdout": subprocess.PIPE,
-        "stderr": subprocess.PIPE,
-    }
+    kwargs: dict[str, Any] = {"stdout": subprocess.DEVNULL, "stderr": subprocess.PIPE}
 
     if platform.system() == "Windows":
         kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
@@ -994,7 +1065,6 @@ def launch_chrome_process(
     try:
         _logger.debug("Launching browser: %s on port %d", chrome_path, port)
         process = subprocess.Popen(args, **kwargs)  # nosec B603 — chrome_path from shutil.which(); args built from hardcoded flags + validated port
-        return process
     except Exception as e:
         _logger.error(
             "Failed to launch browser at '%s' on port %d: %s",
@@ -1003,6 +1073,20 @@ def launch_chrome_process(
             e,
         )
         return None
+
+    if process.stderr is not None:
+        try:
+            process._nlm_stderr_capture = _ChromeStderrCapture(process.stderr)  # type: ignore[attr-defined]
+        except (OSError, RuntimeError):
+            # An unread pipe can stall Chrome if the reader fails to start.
+            with contextlib.suppress(OSError):
+                process.kill()
+            with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+                process.wait(timeout=5)
+            _close_process_streams(process)
+            _logger.exception("Could not start the browser stderr reader")
+            return None
+    return process
 
 
 # Module-level Chrome state for termination and reconnection
@@ -1064,6 +1148,10 @@ def terminate_chrome(process: subprocess.Popen | None = None, port: int | None =
             except Exception as _e3:
                 # SEC-007: log termination failure so it is visible in debug output
                 _logger.debug("Could not kill Chrome process: %s", _e3)
+            with contextlib.suppress(Exception):
+                process.wait(timeout=5)
+    finally:
+        _close_process_streams(process)
 
     # Clean up port map
     effective_port = port or _chrome_port
