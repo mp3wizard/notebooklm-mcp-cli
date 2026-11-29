@@ -15,7 +15,8 @@
 - **Other:** CLI/MCP parity tests work with Typer 0.29+ (#426, #427, thanks @goranai).
 - Clean merge, no conflicts.
 - Security scan post-merge: no code, dependency or secret findings at Medium or above; skill and MCP scanner heuristic counts unchanged — [`docs/security-scan-report-2026-11-28.md`](docs/security-scan-report-2026-11-28.md)
-- Codex review: 1 High (final download redirects are unchecked; predates this sync) and 3 Medium (viewer sign-in detection and test coverage) open, not fixed; see the report.
+- **Fork hardening:** the final file download now checks every redirect (HTTPS on trusted Google hosts or `googlevideo.com`), and Google cookies are marked `Secure`.
+- Codex review: 5 Medium open, not fixed (viewer sign-in detection and test coverage, upload URL and auth redirect validation); see the report.
 
 ### Upstream sync (v0.16.9 — November 2026)
 - **Features:** notebook details include original source URLs (#417); query citations carry an optional `chunk_id` (#418, thanks @insane66613).

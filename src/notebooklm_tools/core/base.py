@@ -644,6 +644,11 @@ class BaseClient:
                 cookies.set(name, value, domain=".google.com")
                 cookies.set(name, value, domain=".googleusercontent.com")
 
+        # httpx.Cookies.set() creates non-Secure cookies, which a redirect to
+        # http:// on the same domain would send in cleartext.
+        for cookie in cookies.jar:
+            cookie.secure = True
+
         return cookies
 
     def _get_cookie_header(self) -> str:

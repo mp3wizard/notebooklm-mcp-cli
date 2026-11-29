@@ -72,4 +72,4 @@ they get taken seriously.
 
 | Date | Version | Tools | Fixes | Report |
 |---|---|---|---|---|
-| 2026-11-28 | 0.16.10 | Gitleaks, Bandit, Semgrep, Trivy, TruffleHog, OSV-Scanner, config-audit, mcp-exfil-scan, skill-audit, skillspector, mcps-audit | None applied. Scanners: no code, dependency or secret finding at Medium or above. Codex review: 1 High, 3 Medium open, plus 6 open from 2026-11-27 | [report](docs/security-scan-report-2026-11-28.md) |
+| 2026-11-28 | 0.16.10 | Gitleaks, Bandit, Semgrep, Trivy, TruffleHog, OSV-Scanner, config-audit, mcp-exfil-scan, skill-audit, skillspector, mcps-audit | Scanners: no code, dependency or secret finding at Medium or above. Fixed 1 High from Codex review (unchecked download redirects, non-Secure cookies). Open: 5 Medium, plus 6 from 2026-11-27 | [report](docs/security-scan-report-2026-11-28.md) |

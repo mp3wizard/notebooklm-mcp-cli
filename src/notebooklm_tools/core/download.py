@@ -141,6 +141,21 @@ class DownloadMixin(BaseClient):
         lower = first_chunk.lower()
         return b"<!doctype html>" in lower or b"sign in" in lower
 
+    def _validate_download_request(self, request: httpx.Request) -> None:
+        """Refuse a file-transfer hop that leaves HTTPS on trusted Google hosts."""
+        url = request.url
+        # googlevideo.com serves the streaming audio/video variants.
+        if self._is_trusted_file_export_url(str(url)) or (
+            url.scheme == "https" and url.host.endswith(".googlevideo.com")
+        ):
+            return
+        raise ArtifactDownloadError(
+            "file", details=f"Refusing untrusted download URL: {url.scheme}://{url.host}"
+        )
+
+    async def _validate_download_request_async(self, request: httpx.Request) -> None:
+        self._validate_download_request(request)
+
     async def _download_url(
         self,
         url: str,
@@ -212,7 +227,12 @@ class DownloadMixin(BaseClient):
         try:
             async with (
                 httpx.AsyncClient(
-                    cookies=cookies, headers=headers, follow_redirects=True, timeout=timeout
+                    cookies=cookies,
+                    headers=headers,
+                    follow_redirects=True,
+                    # HTTPX runs request hooks before the first request and each redirect.
+                    event_hooks={"request": [self._validate_download_request_async]},
+                    timeout=timeout,
                 ) as client,
                 client.stream("GET", url) as response,
             ):
@@ -315,7 +335,12 @@ class DownloadMixin(BaseClient):
         try:
             with (
                 httpx.Client(
-                    cookies=cookies, headers=headers, follow_redirects=True, timeout=timeout
+                    cookies=cookies,
+                    headers=headers,
+                    follow_redirects=True,
+                    # HTTPX runs request hooks before the first request and each redirect.
+                    event_hooks={"request": [self._validate_download_request]},
+                    timeout=timeout,
                 ) as client,
                 client.stream("GET", url) as response,
             ):

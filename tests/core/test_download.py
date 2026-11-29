@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests for DownloadMixin."""
 
+import asyncio
 import os
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -725,7 +726,7 @@ class TestDownloadUrlCookies:
                 yield b"data"
 
         class MockAsyncClient:
-            def __init__(self, *, cookies, headers, follow_redirects, timeout):
+            def __init__(self, *, cookies, headers, follow_redirects, timeout, **_):
                 captured["cookies"] = cookies
                 captured["headers"] = headers
 
@@ -1187,3 +1188,88 @@ class TestFileViewerAuthAndRedirectGuards:
 
         with pytest.raises(ClientAuthenticationError, match="HTTP 401"):
             mixin.download_file("nb-1", str(tmp_path / "analysis.pdf"), "file-1")
+
+
+class TestFinalTransferRedirectGuards:
+    """Every hop of the final file transfer must be HTTPS on a trusted Google host."""
+
+    start_url = "https://lh3.googleusercontent.com/notebooklm/file"
+    middle_url = "https://lh3.google.com/rd-notebooklm/file"
+
+    @pytest.fixture(params=["sync", "async"])
+    def transfer(self, request, monkeypatch):
+        requested = []
+        mixin = DownloadMixin(
+            cookies=[{"name": "SID", "value": "cookie", "domain": ".google.com"}],
+            csrf_token="test",
+        )
+
+        def run(redirects, output):
+            def respond(req):
+                requested.append((str(req.url), "SID=cookie" in req.headers.get("cookie", "")))
+                location = redirects.get(str(req.url))
+                if location:
+                    return httpx.Response(302, headers={"location": location})
+                return httpx.Response(200, content=b"data")
+
+            name = "Client" if request.param == "sync" else "AsyncClient"
+            client_class = getattr(httpx, name)
+            monkeypatch.setattr(
+                httpx,
+                name,
+                lambda **kwargs: client_class(transport=httpx.MockTransport(respond), **kwargs),
+            )
+            if request.param == "sync":
+                return mixin._download_url_sync(self.start_url, str(output))
+            return asyncio.run(mixin._download_url(self.start_url, str(output)))
+
+        return run, requested
+
+    @pytest.mark.parametrize(
+        "forbidden",
+        [
+            "http://doc-1.googleusercontent.com/file",
+            "http://lh3.google.com/file",
+            "https://attacker.invalid/file",
+            "https://google.com.attacker.invalid/file",
+            "https://notgooglevideo.com/file",
+        ],
+    )
+    def test_forbidden_redirect_never_reaches_transport(self, transfer, tmp_path, forbidden):
+        run, requested = transfer
+        output = tmp_path / "artifact.bin"
+        output.write_bytes(b"old")
+
+        with pytest.raises(ArtifactDownloadError, match="untrusted"):
+            run({self.start_url: self.middle_url, self.middle_url: forbidden}, output)
+
+        assert requested == [(self.start_url, True), (self.middle_url, True)]
+        assert output.read_bytes() == b"old"
+        assert not list(tmp_path.glob(".nlm-download-*.tmp"))
+
+    @pytest.mark.parametrize(
+        "target",
+        [
+            "https://drum.usercontent.google.com/file",
+            "https://contribution.usercontent.google/download",
+            "https://rr1---sn-abc.googlevideo.com/videoplayback",
+        ],
+    )
+    def test_trusted_redirect_downloads(self, transfer, tmp_path, target):
+        run, requested = transfer
+        output = tmp_path / "artifact.bin"
+
+        run({self.start_url: target}, output)
+
+        assert output.read_bytes() == b"data"
+        assert [url for url, _ in requested] == [self.start_url, target]
+
+
+def test_google_cookies_are_never_sent_over_plain_http():
+    mixin = DownloadMixin(
+        cookies=[{"name": "SID", "value": "cookie", "domain": ".google.com"}], csrf_token="test"
+    )
+    with httpx.Client(cookies=mixin._get_httpx_cookies()) as client:
+        for scheme, expected in (("https", True), ("http", False)):
+            req = client.build_request("GET", f"{scheme}://doc-1.googleusercontent.com/")
+            assert ("cookie" in req.headers) is expected

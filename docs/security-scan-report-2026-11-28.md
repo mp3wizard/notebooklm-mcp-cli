@@ -5,7 +5,7 @@
 **Scope:** repository working tree. Bandit on `src`, `scripts`, `tests`, `desktop-extension`; Semgrep on git-tracked files not excluded by `.semgrepignore`; global `~/.claude` rows from config-audit are listed but out of scope.
 
 ## Result
-No code, dependency or secret finding at Medium or above from Bandit, Semgrep, Trivy, OSV-Scanner, Gitleaks or TruffleHog. The heuristic skill and MCP scanners report the same counts as on 2026-11-27 (triaged below). The scanner results needed no fixes and no code or dependency changed. Separately, the Codex validation review reports 1 High and 3 Medium findings that are open and not fixed (see below).
+No code, dependency or secret finding at Medium or above from Bandit, Semgrep, Trivy, OSV-Scanner, Gitleaks or TruffleHog. The heuristic skill and MCP scanners report the same counts as on 2026-11-27 (triaged below). The scanner results needed no fixes and no code or dependency changed. Separately, the Codex validation review reported 1 High, since fixed, and Medium findings that remain open (see below and the update section).
 
 ## Coverage
 | Tool | Ran? | Version | Result / skip reason |
@@ -69,6 +69,30 @@ These come from the validation review, not from the scanners. They were left unc
 | Medium | `tests/core/test_download.py:1123` | The new tests do not cover an untrusted intermediate hop or HTTPS to HTTP; they still pass with the allowlist branch removed | Reproduced by Codex in memory; not rerun here | Add those cases and assert the forbidden destination never reaches the transport |
 
 Validator disagreement: Jev verified the per-redirect check, which holds for the viewer request only. Codex agrees the viewer guard works, but the final download is unguarded and the new tests do not prove the allowlist.
+
+## Update 2026-11-28: High finding fixed
+Fixed after the run above, at the owner's request. The High row in the table above is closed; the three Medium rows stay open.
+
+| Change | Detail |
+|---|---|
+| `core/download.py` | The sync and async final transfers check every request, including each redirect, before it is sent: HTTPS on a trusted Google host or `*.googlevideo.com`, otherwise `ArtifactDownloadError` |
+| `core/base.py` `_get_httpx_cookies` | All cookies are marked `Secure`, for every caller |
+| `tests/core/test_download.py` | New redirect-guard and cookie tests (11 of the 17 new cases failed before the fix); one strict client mock now accepts the extra argument |
+
+Verification:
+- `uv run pytest -q`: 2801 passed, 40 skipped. `ruff check` passed.
+- The mock-transport reproduction now raises `ArtifactDownloadError` before the HTTP or off-domain hop, on both paths.
+- Codex read-only review of the fix: no new finding or bypass in the diff. Its one test note (cookie presence recorded but not asserted) was addressed.
+- Jev: cookies are marked `Secure` (verified, 0.96); every hop is checked before sending (verified, 0.67, below the 0.8 acceptance level; the tests and the reproduction cover this claim).
+- Live check (personal account, source build, one audio download): 4 hops, all HTTPS with cookies sent: `lh3.googleusercontent.com`, `lh3.google.com`, `lh3.googleusercontent.com`, `drum.usercontent.google.com`. 9.4 MB AAC file, 769 s, decoded without errors.
+- Not verified: video, slide deck, infographic and file downloads against real Google hosts, and any Enterprise download. A legitimate redirect to a host outside the list would now fail with "Refusing untrusted download URL".
+
+New from the Codex review, both outside this diff, existing before it, and not fixed (no Google cookie reached the forbidden destination in its reproductions):
+
+| Severity | Location | Finding | Suggested fix |
+|---|---|---|---|
+| Medium | `core/sources.py:996` | The upload URL from `x-goog-upload-url` is not validated; the file body can be posted to an HTTP or off-domain URL if the server supplies one | Check HTTPS and the upload host before streaming the file |
+| Medium | `core/base.py:1283`, `core/cookie_rotation.py:124` | Auth refresh and RotateCookies follow redirects to HTTP or off-domain hosts before any later validation | Add a per-hop guard that allows legitimate authentication redirects |
 
 ## Open from earlier review (not fixed)
 The six Codex findings from 2026-11-27 (1 High, 4 Medium, 1 Low in `services/research.py`, `services/_research_import_guard.py` and `services/downloads.py`) are still open: this merge does not change those files. Details are in the [2026-11-27 report](security-scan-report-2026-11-27.md).
