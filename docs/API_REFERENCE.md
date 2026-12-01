@@ -1421,6 +1421,24 @@ params = [
 
 **Note:** Data table options appear at position 18 in the content array, requiring 14 nulls after the sources.
 
+### Chat Route Fallback (Data table removed from Studio)
+
+As of 2026-11, the web UI no longer lists Data table in the Studio panel and
+`R7cb6c` rejects type 9 with `INVALID_ARGUMENT` (error code 3) for every
+payload variant tried (issue #429). Asking the notebook chat for an Excel file
+still works and produces a **type 10** artifact (`data_table_xlsx`).
+
+`create_artifact(..., "data_table")` falls back on code 3 when Google supplies
+no more specific error detail:
+
+1. Ask the notebook chat in a new conversation to create an Excel file with a
+   unique filename from the selected sources.
+2. Poll Studio for a `data_table_xlsx` artifact with that filename and return its
+   ID. Matching the filename keeps overlapping requests from returning each
+   other's files.
+
+The fallback adds one turn to the notebook's chat history.
+
 ---
 
 ## Mind Map RPCs
@@ -1626,7 +1644,9 @@ for item in items:
     content = item[1][1]
     try:
         parsed = json.loads(content)
-        if "children" in parsed or "nodes" in parsed:
+        if isinstance(parsed, dict) and any(
+            isinstance(parsed.get(key), (list, dict)) for key in ("children", "nodes")
+        ):
             # It's a mind map
         else:
             # It's a note
