@@ -338,6 +338,8 @@ class ConversationMixin(BaseClient):
             if not page_token:
                 break
             if str(page_token) in seen_tokens:
+                # Logs the conversation UUID only; "token" is the pagination cursor, not logged.
+                # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
                 logger.warning(
                     "Conversation turns pagination repeated a token for %s; stopping",
                     conversation_id,

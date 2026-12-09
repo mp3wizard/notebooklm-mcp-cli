@@ -10,6 +10,15 @@
 
 ## What's New (mp3wizard fork)
 
+### Upstream sync (v0.17.0, 2026-12-09)
+- **Features:** Studio comics: create, monitor, download as PDF, and revise single pages (MCP and `nlm comic`). Google rolls Comic out per account.
+- **Fixes:** long chat transcripts follow the continuation token (#434, thanks @nomadic-frame; upstream has not yet confirmed the token slot with a live capture); `nlm chats export` prints verbatim (#436); new flashcard format, studio status, download waiting and delete reporting.
+- **Changed:** `studio_revise` accepts only slide decks and comics; `batch` and `pipeline` refuse comic creation.
+- **Other:** cookie path docs (#433, thanks @icestone0128); CI action bumps (#437, #438).
+- One merge conflict in `tests/core/test_download.py`, both sides kept.
+- Security: `filelock` upgraded to 4.4.0 in the lockfile, Dependabot 7-day cooldown — [`docs/security-scan-report-2026-12-09.md`](docs/security-scan-report-2026-12-09.md)
+- Codex review of the merge: 1 Medium (comic download without an ID) and 1 Low open. Earlier findings also stay open.
+
 ### Upstream sync (v0.16.10 re-release, 2026-11-30)
 - **Fixes:** data table creation falls back to the notebook chat when Studio rejects it, and returns the Excel file made for that request (#429, #431, #432; thanks @lior-hammer and @Majedpro22). It takes 1-2 minutes and adds one chat turn. Notes holding JSON with scalar `children` or `nodes` stay in the notes list (#430, thanks @FFXFF1).
 - **Version label:** upstream moved the version from 0.16.11 back to 0.16.10. The code is newer than the 0.16.11 sync below.

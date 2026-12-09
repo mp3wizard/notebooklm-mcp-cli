@@ -1046,28 +1046,37 @@ class TestComicDownloadService:
         assert get_default_extension("comic") == "pdf"
 
     async def test_dispatches_to_download_comic(self, mock_client):
-        mock_client.download_comic = AsyncMock(return_value="/tmp/comic.pdf")
+        mock_client.download_comic = AsyncMock(return_value="/tmp/comic.pdf")  # nosec B108  # fake path passed to a mock; nothing is written
 
         result = await download_async(
-            mock_client, "nb-1", "comic", "/tmp/comic.pdf", artifact_id="c-1"
+            mock_client,
+            "nb-1",
+            "comic",
+            "/tmp/comic.pdf",
+            artifact_id="c-1",  # nosec B108  # fake path passed to a mock; nothing is written
         )
 
-        assert result == {"artifact_type": "comic", "path": "/tmp/comic.pdf"}
+        assert result == {"artifact_type": "comic", "path": "/tmp/comic.pdf"}  # nosec B108  # fake path passed to a mock; nothing is written
         mock_client.download_comic.assert_awaited_once()
-        assert mock_client.download_comic.await_args.args == ("nb-1", "/tmp/comic.pdf", "c-1")
+        assert mock_client.download_comic.await_args.args == ("nb-1", "/tmp/comic.pdf", "c-1")  # nosec B108  # fake path passed to a mock; nothing is written
 
     async def test_wait_retries_not_ready_then_succeeds(self, mock_client, monkeypatch):
         mock_client.download_comic = AsyncMock(
-            side_effect=[ArtifactNotReadyError("comic"), "/tmp/comic.pdf"]
+            side_effect=[ArtifactNotReadyError("comic"), "/tmp/comic.pdf"]  # nosec B108  # fake path passed to a mock; nothing is written
         )
         sleep = AsyncMock()
         monkeypatch.setattr("notebooklm_tools.services.downloads.asyncio.sleep", sleep)
 
         result = await download_async(
-            mock_client, "nb-1", "comic", "/tmp/comic.pdf", wait=True, poll_interval=0.25
+            mock_client,
+            "nb-1",
+            "comic",
+            "/tmp/comic.pdf",
+            wait=True,
+            poll_interval=0.25,  # nosec B108  # fake path passed to a mock; nothing is written
         )
 
-        assert result["path"] == "/tmp/comic.pdf"
+        assert result["path"] == "/tmp/comic.pdf"  # nosec B108  # fake path passed to a mock; nothing is written
         assert mock_client.download_comic.await_count == 2
         sleep.assert_awaited_once_with(0.25)
 
@@ -1079,7 +1088,7 @@ class TestComicDownloadService:
         monkeypatch.setattr("notebooklm_tools.services.downloads.asyncio.sleep", sleep)
 
         with pytest.raises(ServiceError) as exc_info:
-            await download_async(mock_client, "nb-1", "comic", "/tmp/comic.pdf", wait=True)
+            await download_async(mock_client, "nb-1", "comic", "/tmp/comic.pdf", wait=True)  # nosec B108  # fake path passed to a mock; nothing is written
 
         assert exc_info.value.debug_code != "artifact_not_ready"
         assert "generation failed" in exc_info.value.user_message
@@ -1101,6 +1110,6 @@ class TestComicDownloadService:
         setattr(mock_client, method, AsyncMock(side_effect=ArtifactNotReadyError(artifact_type)))
 
         with pytest.raises(ServiceError) as exc_info:
-            await download_async(mock_client, "nb-1", artifact_type, "/tmp/out.bin")
+            await download_async(mock_client, "nb-1", artifact_type, "/tmp/out.bin")  # nosec B108  # fake path passed to a mock; nothing is written
 
         assert exc_info.value.debug_code == "artifact_not_ready"
