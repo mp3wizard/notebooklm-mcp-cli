@@ -21,6 +21,19 @@ from .errors import NotebookLMError
 logger = logging.getLogger("notebooklm_mcp.api")
 
 DEFAULT_QUERY_TIMEOUT = 120.0
+_MAX_CONVERSATION_TURN_PAGES = 50
+
+
+def _turn_key(entry: Any) -> tuple[Any, Any] | None:
+    """Identity of a khqZz turn entry: (turn_id, turn_type), or None if unusable.
+
+    Keyed on the type as well as the ID so that an answer and its query can
+    never collide even if they share an ID.
+    """
+    if isinstance(entry, list) and len(entry) >= 3 and isinstance(entry[0], (str, int)):
+        return (entry[0], entry[2])
+    return None
+
 
 GOOGLE_ERROR_CODES = {
     1: "CANCELLED",
@@ -257,48 +270,97 @@ class ConversationMixin(BaseClient):
             notebook_id: The notebook UUID (used for the source-path request
                 param only; NotebookLM keys the lookup by conversation_id)
             conversation_id: The conversation UUID (from get_conversation_id)
-            limit: Max number of turns to fetch from the server (default: 20)
+            limit: Page size per server request, counted in entries (one
+                query or one answer), so 20 entries = 10 turns (default: 20).
+                All pages are followed until the server stops returning a
+                continuation token.
 
         Returns:
             List of {"turn": int, "query": str, "answer": str} dicts in
             chronological order (oldest first), or None if the server
             returned no turns (new/empty conversation) or the call failed.
         """
-        try:
-            result = self._call_rpc(
-                self.RPC_GET_CONVERSATION_TURNS,
+        # Response format per page: [[turn, turn, ...], continuation_token].
+        # The token goes back in request slot 5 (proto field 6) to fetch the
+        # next, older page; follow it until the server returns none.
+        raw_turns: list[Any] = []
+        page_token: Any = None
+        seen_tokens: set[str] = set()
+        seen_turn_keys: set[tuple[Any, Any]] = set()
+        for _page in range(_MAX_CONVERSATION_TURN_PAGES):
+            params: list[Any] = [
                 [
-                    [
-                        2,
-                        None,
-                        [1],
-                        [1, None, None, None, None, None, None, None, None, None, [1, 3]],
-                    ],
+                    2,
                     None,
-                    None,
-                    conversation_id,
-                    limit,
+                    [1],
+                    [1, None, None, None, None, None, None, None, None, None, [1, 3]],
                 ],
-                path=f"/notebook/{notebook_id}",
-            )
-        except Exception:
-            logger.debug(
-                "Failed to fetch server conversation turns for conversation %s",
+                None,
+                None,
+                conversation_id,
+                limit,
+            ]
+            if page_token:
+                params.append(page_token)  # proto field 6: next-page token
+            try:
+                result = self._call_rpc(
+                    self.RPC_GET_CONVERSATION_TURNS,
+                    params,
+                    path=f"/notebook/{notebook_id}",
+                )
+            except Exception:
+                logger.warning(
+                    "Failed to fetch an older page of conversation turns for %s; "
+                    "returning the turns already fetched",
+                    conversation_id,
+                )
+                if not raw_turns:
+                    return None
+                break
+            if not result or not isinstance(result, list):
+                break
+            page = result[0]
+            # Keep only turns not already collected. If the server ignores the
+            # token it returns the same newest page again, and this stops the
+            # loop before duplicates are added.
+            fresh: list[Any] = []
+            for entry in page if isinstance(page, list) else []:
+                key = _turn_key(entry)
+                if key is not None:
+                    if key in seen_turn_keys:
+                        continue
+                    seen_turn_keys.add(key)
+                fresh.append(entry)
+            if not fresh:
+                break
+            raw_turns.extend(fresh)
+            page_token = result[1] if len(result) > 1 else None
+            if not page_token:
+                break
+            if str(page_token) in seen_tokens:
+                logger.warning(
+                    "Conversation turns pagination repeated a token for %s; stopping",
+                    conversation_id,
+                )
+                break
+            seen_tokens.add(str(page_token))
+        else:
+            logger.warning(
+                "Conversation turns pagination hit the %d-page safety bound for %s; "
+                "older turns may be missing",
+                _MAX_CONVERSATION_TURN_PAGES,
                 conversation_id,
             )
+
+        if not raw_turns:
             return None
 
-        # Response format: [[turn, turn, ...], continuation_token]. Turns
-        # alternate newest-first: [answer_turn, query_turn, answer_turn, ...]
+        # Turns alternate newest-first across the accumulated pages:
+        # [answer_turn, query_turn, answer_turn, ...]
         #   answer_turn = [turn_id, [sec, nsec], 2, None, [[answer_text, ...], ...]]
         #   query_turn  = [turn_id, [sec, nsec], 1, query_text]
         # The answer text is nested one level inside content[0] (itself
         # [answer_text, None, [conv_id, conv_id, num]]), not content[0] directly.
-        if not result or not isinstance(result, list):
-            return None
-        raw_turns = result[0] if result else None
-        if not isinstance(raw_turns, list) or not raw_turns:
-            return None
 
         pairs: list[tuple[str, str]] = []  # (query, answer), newest first
         pending_answer: str | None = None
