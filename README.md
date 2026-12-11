@@ -10,6 +10,14 @@
 
 ## What's New (mp3wizard fork)
 
+### Upstream sync (v0.18.2, 2026-12-11)
+- **Features:** Studio Interactive Sites: create and download single-file HTML apps (MCP `studio_create(artifact_type="site")` and `nlm site`). Google rolls it out per account.
+- **Fixes:** queries parse the response as a stream and use much less memory (#444, #314, #424, thanks @shamulin-hamnoi); clear error when a chat prompt is too long; research polling deadline (#442, thanks @insane66613), deep research auto-import, and `--cited-only` now fails instead of importing everything.
+- **Changed:** `batch` and `pipeline` refuse site creation.
+- One merge conflict in `data/SKILL.md`: upstream text with the fork's wording.
+- Security: scanners found nothing to fix — [`docs/security-scan-report-2026-12-11.md`](docs/security-scan-report-2026-12-11.md)
+- Codex review of the merge: 4 Medium open. Earlier findings also stay open.
+
 ### Upstream sync (v0.17.0, 2026-12-09)
 - **Features:** Studio comics: create, monitor, download as PDF, and revise single pages (MCP and `nlm comic`). Google rolls Comic out per account.
 - **Fixes:** long chat transcripts follow the continuation token (#434, thanks @nomadic-frame; upstream has not yet confirmed the token slot with a live capture); `nlm chats export` prints verbatim (#436); new flashcard format, studio status, download waiting and delete reporting.
