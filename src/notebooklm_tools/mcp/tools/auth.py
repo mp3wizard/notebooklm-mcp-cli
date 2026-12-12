@@ -100,7 +100,9 @@ def refresh_auth(profile: str | None = None) -> ResultDict:
                 headless_failure = exc
             except Exception as exc:
                 # SEC-007: log headless auth failure so it is visible in debug output
-                logging.getLogger(__name__).debug("Headless auth failed during refresh_auth: %s", exc)
+                logging.getLogger(__name__).debug(
+                    "Headless auth failed during refresh_auth: %s", exc
+                )
                 headless_failure = AuthenticationError(
                     message=f"Headless browser refresh failed ({type(exc).__name__})",
                     hint="Run 'nlm login' in a desktop session to re-authenticate.",
