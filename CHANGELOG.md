@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.2] - 2026-12-11
+
+### Changed
+
+- Hardened the bundled AI skill (`SKILL.md` and `references/studio-prompting-guide.md`) for comic creation and multi-page revisions:
+  - Prompt agents to confirm **comic length** (`one_page`, `medium` ~5 pages, or `long` ~12 pages) whenever the user has not already specified it, instead of silently defaulting to `medium`.
+  - Document Google's half-resolution comic revision behavior (`~756×1344` on revised pages vs. `1512×2688` on untouched pages), instructing agents to check per-page dimensions after revision, flag mismatched PDF page sizes, offer a uniform-page-size local PDF rebuild, and batch fixes into a single round (or regenerate fresh when most pages need edits).
+  - Instruct agents to offer post-approval cleanup of superseded revision drafts (`Title`, `Title (2)`, etc. — with explicit user confirmation before irreversible deletion) and renaming the final artifact to drop the `(2)`/`(3)` suffix.
+
+## [0.19.1] - 2026-12-11
+
+### Added
+
+- Full-resolution **JPG image downloads** (`comic_format="jpg"`, `slide_deck_format="jpg"`, CLI `--format jpg`) directly from Google's image CDN—producing ~6× smaller files (~1 MB vs. ~5–6 MB PNGs) that stay well under 5 MB vision API limits with zero local conversion tools.
+- Per-page generation script `text` alongside `caption` in both `download_artifact` image results and `studio_status(include_details=True)` / `nlm studio status --json --full` (`pages` list), enabling non-vision models to perform honest text/source fact checks and vision models to triage exact page numbers before downloading.
+
+### Changed
+
+- Multi-page comic and slide deck image downloads now fetch up to 4 pages concurrently while preserving page order and atomic staging cleanup.
+- Updated bundled AI skill instructions (`SKILL.md` and `references/studio-prompting-guide.md`) with a two-pass review contract separating script fact-checking (any model) from visual/lettering inspection (vision required—explicitly prohibiting visual verification from `caption`/`text` alone), preferring `jpg` for comic visual QA, and reminding agents that structural comic revisions shift 1-based page numbers.
+
+## [0.19.0] - 2026-12-11
+
+### Added
+
+- Direct per-page **PNG image downloads** for both **comics** and **slide decks** without converting PDFs to images. Both CLI (`nlm download comic` / `nlm download slide-deck` / `nlm download slides`) and MCP (`download_artifact`) now accept `--format png` (`comic_format="png"` / `slide_deck_format="png"`) plus optional 1-based page selection (`--pages 1,3-5` / `pages=[2, 4]`), while keeping PDF and PPTX as defaults. Bulk downloads (`nlm download all` / `download_all_artifacts`) also support `--comic-format png` and `--slide-format png`. MCP PNG responses return `files`, `page_count`, and per-page dimensions and captions for AI visual review.
+- `studio_status` now reports `slide_deck_page_count` alongside `comic_page_count`.
+
+### Changed
+
+- Enhanced the bundled AI skill (`SKILL.md`, `references/studio-prompting-guide.md`, and `references/studio-prompt-examples.md`) with use-case optimization presets for comics and slide decks, a two-step script grounding workflow for tight comic pacing, and the end-to-end visual review-and-revise loop (download native PNGs → inspect for hallucinations, typos, or visual slop → `studio_revise` specific pages/slides → re-download only revised `pages` to verify fixes).
+
 ## [0.18.2] - 2026-12-10
 
 ### Fixed
