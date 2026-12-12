@@ -902,7 +902,9 @@ class DownloadMixin(BaseClient):
             selected = all_pages
 
         output_file = Path(output_path)
-        is_image_file_target = output_file.suffix.lower() in _IMAGE_EXTENSIONS
+        is_image_file_target = (
+            output_file.suffix.lower() in _IMAGE_EXTENSIONS and not output_file.is_dir()
+        )
         pad = max(2, len(str(total)))
 
         if is_image_file_target and len(selected) == 1:
@@ -978,8 +980,9 @@ class DownloadMixin(BaseClient):
 
             return (staged, final_target, item)
 
+        tasks = [asyncio.ensure_future(_fetch_one(item)) for item in selected]
         try:
-            staged_items = list(await asyncio.gather(*(_fetch_one(item) for item in selected)))
+            staged_items = list(await asyncio.gather(*tasks))
 
             saved_files: list[str] = []
             page_records: list[dict[str, Any]] = []
@@ -998,6 +1001,10 @@ class DownloadMixin(BaseClient):
                     }
                 )
         finally:
+            # gather() does not cancel siblings; a live one could stage a file after cleanup.
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
             for staged in staged_paths:
                 staged.unlink(missing_ok=True)
 

@@ -40,6 +40,8 @@ VALID_OUTPUT_FORMATS = ("json", "markdown", "html")
 VALID_SLIDE_DECK_FORMATS = ("pdf", "pptx", "png", "jpg")
 VALID_COMIC_FORMATS = ("pdf", "png", "jpg")
 IMAGE_PAGE_FORMATS = ("png", "jpg")
+# Bounds range expansion; far above any real comic or slide deck.
+MAX_PAGE_NUMBER = 1000
 
 # Types that support async streaming downloads with progress callbacks
 STREAMING_TYPES = ("audio", "video", "slide_deck", "infographic", "comic")
@@ -750,6 +752,8 @@ def parse_page_selection(pages: Sequence[int] | str | None) -> list[int] | None:
                     raise ValidationError(
                         f"Invalid page range '{token}'. Range start must be >= 1 and <= end."
                     )
+                if end > MAX_PAGE_NUMBER:
+                    raise ValidationError(f"Page numbers must be {MAX_PAGE_NUMBER} or less.")
                 for num in range(start, end + 1):
                     _add(num)
             else:
@@ -905,6 +909,8 @@ async def download_all(
         elif is_dir_artifact:
             ext = ""
             stem = sanitize_filename(title, fallback=artifact_type)
+            if Path(stem).suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
+                stem = stem.replace(".", "_")
             filename = stem
         elif artifact_type == "slide_deck":
             ext = slide_deck_format
@@ -960,6 +966,7 @@ async def download_all(
                     progress_callback=progress_callback,
                     slide_deck_format=slide_deck_format,
                     comic_format=comic_format,
+                    enforce_root=enforce_root,
                 )
                 if staging_dir:
                     # A viewer download may rewrite the requested .md/.bin
@@ -981,6 +988,12 @@ async def download_all(
                     # Publish only if no other writer has claimed this actual name.
                     try:
                         if is_dir_artifact:
+                            if (
+                                final_path.is_dir()
+                                and not final_path.is_symlink()
+                                and not any(final_path.iterdir())
+                            ):
+                                final_path.rmdir()
                             if os.path.lexists(final_path):
                                 raise FileExistsError(final_path)
                             os.rename(published_source, final_path)

@@ -10,6 +10,13 @@
 
 ## What's New (mp3wizard fork)
 
+### Upstream sync (v0.19.2, 2026-12-12)
+- **Features:** download comics and slide decks as PNG or JPG, one file per page, with page selection (`--format png|jpg`, `--pages 1,3-5`); JPG is about 6x smaller. Image results carry each page's script text, pages download 4 at a time, and `studio_status` reports slide counts.
+- **Fixes:** a failed slide deck now reports "generation failed".
+- **Changed:** `download all` with PNG or JPG writes a folder per artifact. The bundled skill asks for comic length and warns that revised pages come back at half resolution.
+- **Fork hardening:** `download_all` checks each artifact path against the download root (symlinks included); page ranges are capped at 1000; a failed page stops the other downloads before cleanup; a folder ending in `.png` stays a folder; an empty leftover folder no longer blocks a download.
+- Clean merge. Security: no scanner finding to fix; 5 Medium from Codex review fixed — [`docs/security-scan-report-2026-12-12.md`](docs/security-scan-report-2026-12-12.md)
+
 ### Upstream sync (v0.18.2, 2026-12-11)
 - **Features:** Studio Interactive Sites: create and download single-file HTML apps (MCP `studio_create(artifact_type="site")` and `nlm site`). Google rolls it out per account.
 - **Fixes:** queries parse the response as a stream and use much less memory (#444, #314, #424, thanks @shamulin-hamnoi); clear error when a chat prompt is too long; research polling deadline (#442, thanks @insane66613), deep research auto-import, and `--cited-only` now fails instead of importing everything.
