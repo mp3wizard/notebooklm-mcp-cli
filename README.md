@@ -10,6 +10,12 @@
 
 ## What's New (mp3wizard fork)
 
+### Upstream sync (v0.19.3 + v0.19.4, 2026-12-14)
+- **Features:** `nlm download comic --uniform` makes PDF pages one size; the server and `nlm skill` warn about an outdated uploaded skill; `studio_status` reports `elapsed_seconds`; creates report the active profile.
+- **Fixes:** visual downloads restore previous page files when publishing fails part way, reject symlink targets, and keep a finished export when temp cleanup fails. At most 1,000 pages can be selected.
+- **Security:** upstream updated eight locked dependencies (#445).
+- **Fork:** three conflicts resolved; scan found nothing to fix — [`docs/security-scan-report-2026-12-14.md`](docs/security-scan-report-2026-12-14.md)
+
 ### Upstream sync (v0.19.2, 2026-12-12)
 - **Features:** download comics and slide decks as PNG or JPG, one file per page, with page selection (`--format png|jpg`, `--pages 1,3-5`); JPG is about 6x smaller. Image results carry each page's script text, pages download 4 at a time, and `studio_status` reports slide counts.
 - **Fixes:** a failed slide deck now reports "generation failed".
