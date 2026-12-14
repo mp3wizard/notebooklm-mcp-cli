@@ -1174,6 +1174,27 @@ class TestVisualPageDownloads:
         assert parse_page_selection("2") == [2]
         assert parse_page_selection("1, 3-5, 3") == [1, 3, 4, 5]
 
+    def test_large_ranges_fail_before_expansion(self):
+        from notebooklm_tools.services.downloads import (
+            MAX_SELECTED_IMAGE_PAGES,
+            parse_page_selection,
+        )
+
+        assert len(parse_page_selection(f"1-{MAX_SELECTED_IMAGE_PAGES}")) == 1_000
+        with pytest.raises(ValidationError, match="At most 1000 image pages"):
+            parse_page_selection("1-1000000000")
+        with pytest.raises(ValidationError, match="At most 1000 image pages"):
+            parse_page_selection(f"1-{MAX_SELECTED_IMAGE_PAGES + 1}")
+
+    def test_large_discrete_page_lists_fail_at_same_limit(self):
+        from notebooklm_tools.services.downloads import parse_page_selection
+
+        assert parse_page_selection([3, 1, 3, 2]) == [3, 1, 2]
+        with pytest.raises(ValidationError, match="At most 1000 image pages"):
+            parse_page_selection(list(range(1, 1002)))
+        with pytest.raises(ValidationError, match="At most 1000 image pages"):
+            parse_page_selection(",".join(str(n) for n in range(1, 1002)))
+
     @pytest.mark.parametrize("bad", ["", "0", "-1", "5-2", "abc", "1,,2", [0], [True], []])
     def test_parse_page_selection_rejects_invalid_values(self, bad):
         from notebooklm_tools.services.downloads import parse_page_selection
@@ -1397,3 +1418,103 @@ class TestVisualPageDownloads:
         )
         assert second["downloaded"] == 0
         assert second["skipped"][0]["reason"] == "already downloaded"
+
+
+class TestComicUniformPagesPdf:
+    """Tests for mixed comic PDF page-size detection and uniform_pages normalization."""
+
+    @staticmethod
+    def _write_pdf(path: Path, page_sizes: list[tuple[float, float]]) -> None:
+        from pypdf import PdfWriter
+
+        writer = PdfWriter()
+        for width, height in page_sizes:
+            writer.add_blank_page(width=width, height=height)
+        with open(path, "wb") as fh:
+            writer.write(fh)
+
+    async def test_comic_pdf_detects_mixed_page_sizes_without_normalizing(
+        self, mock_client, tmp_path
+    ):
+        pdf_file = tmp_path / "comic.pdf"
+
+        async def _fake_comic_pdf(nb, out, aid, progress_callback=None):
+            self._write_pdf(Path(out), [(1512, 2688), (756, 1344), (1512, 2688)])
+            return str(out)
+
+        mock_client.download_comic = AsyncMock(side_effect=_fake_comic_pdf)
+
+        result = await download_async(mock_client, "nb-1", "comic", str(pdf_file), artifact_id="c1")
+        assert result["mixed_page_sizes"] is True
+        assert result["page_count"] == 3
+        assert "uniform_pages=True" in result["page_size_hint"]
+
+    async def test_comic_pdf_uniform_pages_scales_half_res_pages_to_largest_box(
+        self, mock_client, tmp_path
+    ):
+        from pypdf import PdfReader
+
+        pdf_file = tmp_path / "comic.pdf"
+
+        async def _fake_comic_pdf(nb, out, aid, progress_callback=None):
+            self._write_pdf(Path(out), [(1512, 2688), (756, 1344), (756, 1344)])
+            return str(out)
+
+        mock_client.download_comic = AsyncMock(side_effect=_fake_comic_pdf)
+
+        result = await download_async(
+            mock_client,
+            "nb-1",
+            "comic",
+            str(pdf_file),
+            artifact_id="c1",
+            uniform_pages=True,
+        )
+        assert result["mixed_page_sizes"] is False
+        assert result["uniform_pages_applied"] is True
+        assert result["scaled_page_count"] == 2
+        assert result["page_count"] == 3
+
+        reader = PdfReader(str(pdf_file))
+        for page in reader.pages:
+            assert pytest.approx(float(page.mediabox.width), abs=0.5) == 1512.0
+            assert pytest.approx(float(page.mediabox.height), abs=0.5) == 2688.0
+
+    async def test_comic_pdf_already_uniform_reports_false(self, mock_client, tmp_path):
+        pdf_file = tmp_path / "comic.pdf"
+
+        async def _fake_comic_pdf(nb, out, aid, progress_callback=None):
+            self._write_pdf(Path(out), [(1512, 2688), (1512, 2688)])
+            return str(out)
+
+        mock_client.download_comic = AsyncMock(side_effect=_fake_comic_pdf)
+
+        result = await download_async(
+            mock_client,
+            "nb-1",
+            "comic",
+            str(pdf_file),
+            artifact_id="c1",
+            uniform_pages=True,
+        )
+        assert result["mixed_page_sizes"] is False
+        assert result["uniform_pages_applied"] is False
+
+    async def test_uniform_pages_rejected_for_non_comic_pdf(self, mock_client, tmp_path):
+        with pytest.raises(ValidationError, match="uniform_pages"):
+            await download_async(
+                mock_client,
+                "nb-1",
+                "comic",
+                str(tmp_path / "pages"),
+                comic_format="jpg",
+                uniform_pages=True,
+            )
+        with pytest.raises(ValidationError, match="uniform_pages"):
+            await download_async(
+                mock_client,
+                "nb-1",
+                "slide_deck",
+                str(tmp_path / "slides.pdf"),
+                uniform_pages=True,
+            )
