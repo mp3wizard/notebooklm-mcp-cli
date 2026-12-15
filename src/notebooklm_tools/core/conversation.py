@@ -464,6 +464,7 @@ class ConversationMixin(BaseClient):
         question: str,
         started_ns: int,
         deadline: float | None,
+        source_ids: list[str] | None = None,
     ) -> tuple[str, dict[str, Any], str] | None:
         """Read a completed consumer turn without replaying the chat POST."""
         # khqZz returns newest first. Status 1 can contain an empty placeholder
@@ -531,6 +532,10 @@ class ConversationMixin(BaseClient):
                     return None
                 if isinstance(frame[0], str) and frame[0].strip():
                     citations = self._extract_citation_data(frame[4])
+                    # History has no request ID: an answer citing a source we
+                    # did not ask about belongs to another request.
+                    if source_ids and not set(citations.get("sources_used", ())) <= set(source_ids):
+                        return None
                     if time.monotonic() >= end:
                         return None
                     return frame[0], citations, conversation_id
@@ -770,6 +775,7 @@ class ConversationMixin(BaseClient):
                     query_text,
                     started_ns,
                     deadline,
+                    source_ids,
                 )
                 if recovered is None:
                     raise

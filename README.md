@@ -10,6 +10,12 @@
 
 ## What's New (mp3wizard fork)
 
+### Upstream sync (v0.19.5, 2026-12-15)
+- **Fixes:** if a consumer chat stream disconnects, the CLI and MCP server recover the saved answer and citations from chat history without asking again (#449).
+- **Fork hardening:** recovery now rejects an answer that cites sources you did not ask about.
+- **Known limit:** if the same question over the same sources is asked twice at once in one conversation, recovery can return the other turn's answer.
+- Clean merge. No scanner finding to fix; 1 Codex finding fixed, 1 open — [`docs/security-scan-report-2026-12-15.md`](docs/security-scan-report-2026-12-15.md)
+
 ### Upstream sync (v0.19.3 + v0.19.4, 2026-12-14)
 - **Features:** `nlm download comic --uniform` makes PDF pages one size; the server and `nlm skill` warn about an outdated uploaded skill; `studio_status` reports `elapsed_seconds`; creates report the active profile.
 - **Fixes:** visual downloads restore previous page files when publishing fails part way, reject symlink targets, and keep a finished export when temp cleanup fails. At most 1,000 pages can be selected.

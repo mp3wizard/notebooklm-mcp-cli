@@ -50,6 +50,12 @@ class RecoveryTests(unittest.TestCase):
         self.result.append("older-page")
         self.assertIsNone(self.recover())
 
+    def test_answer_citing_unrequested_source_is_rejected(self):
+        self.client._extract_citation_data.return_value = {"sources_used": ["other"]}
+        args = (self.client, "notebook", "chat", "question", 10_000_000_003, None)
+        self.assertIsNone(ConversationMixin._recover_interrupted_query(*args, ["mine"]))
+        self.assertIsNotNone(ConversationMixin._recover_interrupted_query(*args, ["other"]))
+
     def test_missing_prompt_identity(self):
         self.prompt[0] = None
         self.assertIsNone(self.recover())
