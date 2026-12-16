@@ -19,6 +19,14 @@ Use it from your terminal or plug it into Claude, Codex, Gemini CLI, Cursor, Win
 >
 > <a href="https://buymeacoffee.com/jacobbd"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="42"></a>
 
+## What's New (mp3wizard fork)
+
+### Upstream sync (v0.20.1, 2026-12-16)
+- Immersive Audio Overviews (suggested shows, previews, `--format immersive`)
+- Audio visualizer video download (`audio_format="video"` / `--video`)
+- Direct artifact share links (`artifact_id` / `--artifact-id`)
+- Hardened `GenerateFreeFormStreamed` headers and `RESOURCE_EXHAUSTED` diagnostics; `pypdf` range widened to `<8.0`
+
 ## 📺 Watch the demos
 
 Real workflows, start to finish. The newest videos are first, then the demo that matches how you work.

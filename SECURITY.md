@@ -80,3 +80,7 @@ they get taken seriously.
 | 2026-12-01 | 0.16.10 | Gitleaks, Bandit, Semgrep, Trivy, TruffleHog, OSV-Scanner, config-audit, mcp-exfil-scan, skill-audit, skillspector, mcps-audit | None applied: no code, dependency or secret finding at Medium or above from the scanners. Codex review of the merge: 4 Medium, 3 Low. Open in total: 1 High, 13 Medium, 4 Low | [report](docs/security-scan-report-2026-12-01.md) |
 | 2026-11-29 | 0.16.11 | Gitleaks, Bandit, Semgrep, Trivy, TruffleHog, OSV-Scanner, config-audit, mcp-exfil-scan, skill-audit, skillspector, mcps-audit | None needed: no code, dependency or secret finding at Medium or above. Codex review of the merge: no new defect. Open from earlier reviews: 1 High, 9 Medium, 1 Low | [report](docs/security-scan-report-2026-11-29.md) |
 | 2026-11-28 | 0.16.10 | Gitleaks, Bandit, Semgrep, Trivy, TruffleHog, OSV-Scanner, config-audit, mcp-exfil-scan, skill-audit, skillspector, mcps-audit | Scanners: no code, dependency or secret finding at Medium or above. Fixed 1 High from Codex review (unchecked download redirects, non-Secure cookies). Open: 5 Medium, plus 6 from 2026-11-27 | [report](docs/security-scan-report-2026-11-28.md) |
+
+## Fork scan log (mp3wizard fork)
+
+- **2026-12-16**, merge of upstream v0.20.1. Tools: gitleaks, bandit, osv-scanner, trivy, trufflehog (verified-only), semgrep (owasp-top-ten, python, secrets). Result: 0 secrets, 0 known-vulnerable dependencies, 0 Medium+ SAST findings. Bandit reports 45 Low items (subprocess usage, already `nosec`-annotated); left unfixed by design.
