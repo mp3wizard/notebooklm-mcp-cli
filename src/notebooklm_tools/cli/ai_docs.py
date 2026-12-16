@@ -376,8 +376,14 @@ nlm audio create <notebook-id> --confirm --json  # Return artifact ID as JSON
 nlm audio create <notebook-id> --format deep_dive --length default --confirm
 nlm audio create <notebook-id> --format brief --focus "key topic" --confirm
 nlm audio create <notebook-id> --language es-419 --confirm
-# Formats: deep_dive, brief, critique, debate
-# Lengths: short, default, long
+nlm audio shows <notebook-id>                    # List AI-suggested Immersive Audio shows
+nlm audio shows <notebook-id> --preview 1 -o preview.mp3
+nlm audio shows <notebook-id> --create 1 --minutes 10 --confirm
+nlm audio preview <notebook-id> --focus "Show premise..." -o clip.mp3 --json
+nlm audio create <notebook-id> --format immersive --minutes 20 --focus "Make this a chaptered documentary..." --confirm
+# Formats: deep_dive, brief, critique, debate, immersive
+# Lengths (classic): short, default, long
+# Minutes (immersive): 5, 10, 20, 30, 40 (default: 5)
 ```
 
 NotebookLM has been observed using the BCP-47 region subtag to select the
@@ -611,8 +617,9 @@ nlm delete artifact <notebook-id> <artifact-id> --confirm  # Delete artifact
 
 **Noun-First:**
 ```bash
-nlm download audio <notebook-id> --id <artifact-id>              # Download specific audio
-nlm download audio <notebook-id> --output podcast.m4a          # Download latest audio to file
+nlm download audio <notebook-id> --id <artifact-id>              # Download specific audio (.m4a)
+nlm download audio <notebook-id> --output podcast.m4a            # Download latest audio to file
+nlm download audio <notebook-id> --video --output show.mp4       # Download visualizer video (.mp4, e.g. Immersive Audio)
 nlm download video <notebook-id>                               # Download latest video (default filename)
 nlm download report <notebook-id> --output report.md           # Download report
 nlm download mind-map <notebook-id>                            # Download mind map
@@ -632,7 +639,7 @@ nlm download file <notebook-id> --id <artifact-id>             # Generic Studio 
 4. Download: `nlm download audio <notebook> --id <artifact-id>`
 
 **Supported Formats:**
-- Audio: `.mp3` (Deep Dive, Brief, Critique, Debate)
+- Audio: `.m4a` (Deep Dive, Brief, Critique, Debate, Immersive), or `.mp4` visualizer video via `--video` / `--format video` when available
 - Video: `.mp4` (Explainer, Brief with various styles; Cinematic and Short with no style picker)
 - Report: `.txt` or `.md` (Briefing Doc, Study Guide, Blog Post)
 - Mind Map: `.txt` (node structure)
@@ -697,12 +704,13 @@ nlm delete alias <name>         # Remove alias
 
 **Noun-First:**
 ```bash
-nlm share status <notebook-id>              # View sharing settings + collaborators
-nlm share status <notebook-id> --json       # JSON output
-nlm share public <notebook-id>              # Enable public link access
-nlm share private <notebook-id>             # Disable public link access
-nlm share invite <notebook-id> <email>      # Invite as viewer (default)
-nlm share invite <notebook-id> <email> --role editor  # Invite as editor
+nlm share status <notebook-id>                                      # View sharing settings + collaborators
+nlm share status <notebook-id> --artifact-id <artifact-id> --json   # Include direct artifact share URL
+nlm share public <notebook-id>                                      # Enable public link access
+nlm share public <notebook-id> --artifact-id <artifact-id>          # Enable + print direct artifact share URL
+nlm share private <notebook-id>                                     # Disable public link access
+nlm share invite <notebook-id> <email>                              # Invite as viewer (default)
+nlm share invite <notebook-id> <email> --role editor                # Invite as editor
 ```
 
 **Verb-First:**

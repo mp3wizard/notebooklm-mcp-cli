@@ -746,6 +746,7 @@ Creates both Audio and Video Overviews using the same RPC, distinguished by type
 
 #### Audio Overview Request
 ```python
+# Classic formats (1=Deep Dive, 2=Brief, 3=Critique, 4=Debate)
 params = [
     [2],                           # Config
     notebook_id,                   # Notebook UUID
@@ -757,18 +758,50 @@ params = [
         [
             None,
             [
-                focus_prompt,      # Focus text (what AI should focus on)
-                length_code,       # 1=Short, 2=Default, 3=Long
-                None,
-                [[source_id1], [source_id2], ...],  # Source IDs (simpler format)
-                language_code,     # "en", "es", etc.
-                None,
-                format_code        # 1=Deep Dive, 2=Brief, 3=Critique, 4=Debate
+                focus_prompt,      # [0] Focus text (what AI should focus on)
+                length_code,       # [1] 1=Short, 2=Default, 3=Long
+                None,              # [2]
+                [[source_id1], [source_id2], ...],  # [3] Source IDs (simpler format)
+                language_code,     # [4] "en", "es", etc.
+                None,              # [5]
+                format_code        # [6] 1=Deep Dive, 2=Brief, 3=Critique, 4=Debate
             ]
         ]
     ]
 ]
+
+# Immersive Audio (Beta, format 6 — verified live 2026-12-15)
+# Uses fixed minute durations (5, 10, 20, 30, 40) and optional show/preview specs:
+audio_options_immersive = [
+    None,
+    [
+        focus_prompt or None,      # [0] episode_focus (prompt/premise, max 5000 chars)
+        None,                      # [1] episode_length (always null for Immersive)
+        None,                      # [2]
+        [[source_id1], [source_id2], ...],  # [3] sources
+        language_code,             # [4] language_code
+        None,                      # [5]
+        6,                         # [6] show_format = 6 (Immersive)
+        archetype_id or None,      # [7] archetype_id (e.g. "news_brief", "qa_triage_desk")
+        target_duration_minutes,   # [8] target_duration_minutes (5, 10, 20, 30, 40)
+        # Optional fields [9..11], populated from lC8lld preview production spec (trailing nulls omitted):
+        show_description,          # [9] show_description
+        [[name, description], ...],# [10] speaker_descriptions
+        sound_direction,           # [11] sound_direction
+    ]
+]
 ```
+
+#### Immersive Audio Supporting RPCs (verified live 2026-12-15)
+- **`sqTeoe` (Studio Format Catalog):** `params = [[2, null, null, [1, null*9, [1]], [[1, 25, 4, 8, 10, 14, 2, 3, 6]]], null, 1]` → returns available audio formats at `result[0][0]`, with Immersive as `[6, "Immersive", desc, [5, 10, 20, 30, 40]]`.
+- **`otmP3b` (`LabsTailwindOrchestrationService.GeneratePromptSuggestions`):** `params = [[2, null, [1], [1, null*9, [1, 3]]], notebook_id, [[sid], ...], 12, null, null, language]` → returns fresh AI-suggested shows `[[title, premise, null, [archetype_id, [null, speaker_summary, sound_summary]]], ...]`. Non-deterministic per call.
+- **`lC8lld` (`LabsTailwindOrchestrationService.GenerateImmersiveAudioPreview`):** `params = [config, notebook_id, [[sid], ...], premise, archetype_id, language, preview_spec]` → returns `[base64_mp3, "audio/mpeg", [secs, nanos], show_description, [[speaker_name, speaker_desc], ...], sound_direction]`.
+- **Visualizer Video & Immersive Metadata in `gArtLc` (verified live 2026-12-15):**
+  - `artifact[6][5]` contains media entries; entry with `item[1] == 4` and `item[2] == "video/mp4"` is the downloadable visualizer `.mp4` ("Download video" in the UI).
+  - `artifact[6][6]` is `[duration_seconds, duration_nanos]` for Immersive Audio (classic audio uses `artifact[6][9]`).
+  - `artifact[6][1][9..11]` preserves `show_description`, `speaker_descriptions`, and `sound_direction` when created from a preview-locked show.
+- **Artifact Direct Share / Open-in-New-Tab URL (verified live 2026-12-15):**
+  - Consumer accounts use notebook-level sharing (`JFMDGd` / `QDyure`) with direct artifact route `{base_url}/notebook/{notebook_id}/artifact/{artifact_id}` ("Only those who can view the notebook can view the shared Audio Overview"). Standalone `qU0ey` (`GetArtifactSharingSettings`) currently returns `INVALID_ARGUMENT` (code 3) on consumer accounts.
 
 #### Video Overview Request
 ```python
@@ -953,8 +986,9 @@ is `[None, None, [2, 0, 1, 3, 4]]`.
 
 | Option | Values |
 |--------|--------|
-| **Formats** | 1=Deep Dive (conversation), 2=Brief, 3=Critique, 4=Debate |
-| **Lengths** | 1=Short, 2=Default, 3=Long |
+| **Formats** | 1=Deep Dive (conversation), 2=Brief, 3=Critique, 4=Debate, 6=Immersive (Beta) |
+| **Lengths (classic)** | 1=Short, 2=Default, 3=Long |
+| **Minutes (Immersive)** | 5, 10, 20, 30, 40 (default: 5; passed at options index 8) |
 | **Languages** | BCP-47 codes, including regional values such as `"es-ES"`, `"es-US"`, and `"es-419"` |
 
 For Audio Overviews, Gemini Notebook has been observed using the region subtag to

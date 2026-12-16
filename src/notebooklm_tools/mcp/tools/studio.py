@@ -72,6 +72,8 @@ def studio_create(
     # Audio/Video options
     audio_format: str = "deep_dive",
     audio_length: str = "default",
+    audio_minutes: int | None = None,
+    immersive_show: dict[str, Any] | str | None = None,
     video_format: str = "explainer",
     visual_style: str = "auto_select",
     video_style_prompt: str = "",
@@ -122,7 +124,11 @@ def studio_create(
         confirm: Must be True after user approval
 
         Type-specific options:
-        - audio: audio_format (deep_dive|brief|critique|debate), audio_length (short|default|long)
+        - audio: audio_format (deep_dive|brief|critique|debate|immersive), audio_length (short|default|long; classic formats only), audio_minutes (5|10|20|30|40, default 5; immersive only), immersive_show (optional show dict/JSON from studio_status(action="immersive_shows") or action="immersive_preview"; immersive only).
+          For audio_format="immersive", ALWAYS guide the user before generating (do not silently default):
+          (1) call studio_status(notebook_id, action="immersive_shows") first to show the 2 AI-suggested shows + Custom option;
+          (2) ask the user to pick duration (5|10|20|30|40 min) and, for Custom, tailor show format (explainer, analysis, documentary, news briefing, expert interview, debate, trivia/call-in, on-location tour, investigative report), hosts/voice persona (solo, contrasting hosts, host+guest, narrator+quote reader, anchor+correspondents), music/soundscape (featured music/ambience vs no music/dry studio), speed (fast/natural/slow), tone (warm, clear, analytical, authoritative, curious, playful), and topic/language focus;
+          (3) optionally offer studio_status(action="immersive_preview") for a ~25s MP3 clip + locked voice/sound show_spec before calling studio_create(confirm=True).
         - video: video_format (explainer|brief|cinematic|short), visual_style (auto_select|custom|classic|whiteboard|kawaii|anime|watercolor|retro_print|heritage|paper_craft; not for cinematic/short), video_style_prompt
         - infographic: orientation (landscape|portrait|square), detail_level (concise|standard|detailed), infographic_style (auto_select|sketch_note|professional|bento_grid|editorial|instructional|bricks|clay|anime|kawaii|scientific)
         - slide_deck: slide_format (detailed_deck|presenter_slides), slide_length (short|default)
@@ -165,7 +171,32 @@ def studio_create(
             "source_ids": source_ids or "all sources",
         }
         if artifact_type == "audio":
-            settings.update({"format": audio_format, "length": audio_length, "language": language})
+            if audio_format.lower() == "immersive":
+                settings.update(
+                    {
+                        "format": "immersive",
+                        "minutes": audio_minutes if audio_minutes is not None else 5,
+                        "language": language,
+                    }
+                )
+                if immersive_show:
+                    try:
+                        parsed_show = (
+                            json.loads(immersive_show)
+                            if isinstance(immersive_show, str)
+                            else immersive_show
+                        )
+                    except json.JSONDecodeError:
+                        parsed_show = None
+                    if isinstance(parsed_show, dict):
+                        if parsed_show.get("title"):
+                            settings["show_title"] = parsed_show["title"]
+                        if parsed_show.get("archetype_id"):
+                            settings["archetype_id"] = parsed_show["archetype_id"]
+            else:
+                settings.update(
+                    {"format": audio_format, "length": audio_length, "language": language}
+                )
         elif artifact_type == "video":
             settings.update(
                 {"format": video_format, "visual_style": visual_style, "language": language}
@@ -262,6 +293,8 @@ def studio_create(
             source_ids=source_ids,
             audio_format=audio_format,
             audio_length=audio_length,
+            audio_minutes=audio_minutes,
+            immersive_show=immersive_show,
             video_format=video_format,
             visual_style=visual_style,
             video_style_prompt=video_style_prompt,
@@ -309,8 +342,13 @@ def studio_status(
     include_details: bool = False,
     limit: int = 20,
     offset: int = 0,
+    source_ids: str | list[str] | None = None,
+    language: str = "",
+    immersive_show: dict[str, Any] | str | None = None,
+    focus_prompt: str = "",
+    output_path: str | None = None,
 ) -> ResultDict:
-    """Check studio content generation status and get URLs, or rename an artifact.
+    """Check studio content generation status and get URLs, rename an artifact, or discover Immersive Audio shows.
 
     Args:
         notebook_id: Notebook UUID
@@ -318,11 +356,20 @@ def studio_status(
             - status (default): List all artifacts with their status and URLs
             - rename: Rename an artifact (requires artifact_id and new_title)
             - list_types: List all supported artifact types with their options
+            - immersive_shows: Fetch fresh AI-suggested Immersive Audio shows (title, premise,
+              archetype_id, speaker/sound summaries) grounded in the notebook's sources
+            - immersive_preview: Generate a ~25-second MP3 preview clip + expanded production
+              show_spec (speaker_descriptions, sound_direction) for an Immersive show or custom prompt
         artifact_id: For status, return only this artifact. Required for action="rename".
         new_title: Required for action="rename" - the new title for the artifact
         include_details: Include prompts, source IDs, report content, and media details
         limit: Maximum artifacts to return for status (1-100, default 20)
         offset: Number of artifacts to skip for status pagination
+        source_ids: Optional source IDs for action="immersive_shows" / "immersive_preview"
+        language: Optional BCP-47 language code for action="immersive_shows" / "immersive_preview"
+        immersive_show: Show dict/JSON (from action="immersive_shows") for action="immersive_preview"
+        focus_prompt: Premise/prompt text for action="immersive_preview" when not passing immersive_show
+        output_path: Optional .mp3 file path (inside download dir) to save the preview clip for action="immersive_preview"
 
     Returns:
         Dictionary with status and results.
@@ -337,10 +384,13 @@ def studio_status(
                 - elapsed_seconds: Seconds since created_at (present while queued or in_progress)
                 - error_reason: Failure guidance when status is failed
               With include_details=True, artifacts also include prompts, source IDs,
-              report content, media URLs (audio_url, video_url, infographic_url,
-              slide_deck_url), slide_deck_page_count / comic_page_count, per-page
-              `pages` metadata (caption + intended panel/slide script text for comics
-              and slide decks), comic_url, and other rich fields.
+              direct browser/share link (`artifact_url`), report content, media URLs
+              (`audio_url`, `audio_video_url` visualizer MP4, `video_url`, `infographic_url`,
+              `slide_deck_url`), Immersive Audio production metadata (`duration_seconds`,
+              `audio_format`, `target_duration_minutes`, `archetype_id`, `show_description`,
+              `speaker_descriptions`, `sound_direction`), slide_deck_page_count /
+              comic_page_count, per-page `pages` metadata (caption + intended panel/slide
+              script text for comics and slide decks), comic_url, and other rich fields.
             - summary: Counts of total, completed, in_progress, queued
             - pagination: returned, offset, limit, and has_more
     """
@@ -363,6 +413,40 @@ def studio_status(
                 "action": "rename",
                 "message": f"Artifact renamed to '{rename_result['new_title']}'",
                 **rename_result,
+            }
+
+        if action == "immersive_shows":
+            resolved_lang = language or get_default_language()
+            shows_result = studio_service.list_immersive_shows(
+                client,
+                notebook_id,
+                source_ids=coerce_list(source_ids),
+                language=resolved_lang,
+            )
+            return {
+                "status": "success",
+                "action": "immersive_shows",
+                **shows_result,
+                "notebook_url": notebooks_service.notebook_url(client, notebook_id),
+            }
+
+        if action == "immersive_preview":
+            resolved_lang = language or get_default_language()
+            preview_result = studio_service.create_immersive_preview(
+                client,
+                notebook_id,
+                premise=focus_prompt,
+                immersive_show=immersive_show,
+                output_path=output_path,
+                source_ids=coerce_list(source_ids),
+                language=resolved_lang,
+                enforce_output_root=True,
+            )
+            return {
+                "status": "success",
+                "action": "immersive_preview",
+                **preview_result,
+                "notebook_url": notebooks_service.notebook_url(client, notebook_id),
             }
 
         status_result = studio_service.get_studio_status(
