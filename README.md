@@ -21,6 +21,11 @@ Use it from your terminal or plug it into Claude, Codex, Gemini CLI, Cursor, Win
 
 ## What's New (mp3wizard fork)
 
+### Upstream sync (v0.20.3, 2026-12-19)
+- Setup wizard UX fixes (Enter selects highlighted row, Esc navigation, all-connected MCP picker crash fixed)
+- Versioned skill upload zip `nlm-skill-v<version>.zip`, now valid for Claude Desktop, claude.ai and the Gemini app
+- Skill guide updates (comics series bible, immersive audio, interactive sites)
+
 ### Upstream sync (v0.20.1, 2026-12-16)
 - Immersive Audio Overviews (suggested shows, previews, `--format immersive`)
 - Audio visualizer video download (`audio_format="video"` / `--video`)
