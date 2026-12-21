@@ -21,6 +21,10 @@ Use it from your terminal or plug it into Claude, Codex, Gemini CLI, Cursor, Win
 
 ## What's New (mp3wizard fork)
 
+### Upstream sync (v0.21.0, 2026-12-21)
+- Sites (`site`) now match the native Sites Studio tile: prompt is optional, `site_language` is reported, `nlm studio status --full` shows a Details block
+- Clean errors for directory / non-UTF-8 / unreadable cookie files in `nlm login --manual --file`; UTF-8 BOM files parse
+
 ### Upstream sync (v0.20.3, 2026-12-19)
 - Setup wizard UX fixes (Enter selects highlighted row, Esc navigation, all-connected MCP picker crash fixed)
 - Versioned skill upload zip `nlm-skill-v<version>.zip`, now valid for Claude Desktop, claude.ai and the Gemini app
