@@ -21,6 +21,11 @@ Use it from your terminal or plug it into Claude, Codex, Gemini CLI, Cursor, Win
 
 ## What's New (mp3wizard fork)
 
+### Upstream sync (v0.21.2, 2026-12-22)
+- Security: credential helper now runs isolated from the project directory, and protected login stops instead of falling back to plaintext (v0.21.1, High)
+- Security: `confirm=True` gates for `notebook_share_public`, `notebook_share_invite`, MCP file upload, `batch(action="studio")` and pipeline Studio steps; `notebook_delete` removed from pipelines; sensitive-path denylist for uploads (v0.21.2)
+- Fork: `docutils` upgraded to 0.23.2 (two advisories); SEC-008 email check kept alongside upstream invite validation
+
 ### Upstream sync (v0.21.0, 2026-12-21)
 - Sites (`site`) now match the native Sites Studio tile: prompt is optional, `site_language` is reported, `nlm studio status --full` shows a Details block
 - Clean errors for directory / non-UTF-8 / unreadable cookie files in `nlm login --manual --file`; UTF-8 BOM files parse
