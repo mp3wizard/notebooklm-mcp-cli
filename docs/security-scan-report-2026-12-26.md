@@ -22,10 +22,10 @@ Scheduled run (notebooklm-origin-check).
 | OSV-Scanner | 0 issues, 99 packages |
 | TruffleHog (git) | 0 verified, 8 unverified |
 | mcp-exfil-scan | 0/100, clean |
-| config-audit | 29 Critical, 9 High, 73 Medium, mostly machine-wide plugins and skills outside this repository |
+| config-audit | 29 Critical, 9 High, 73 Medium; every Critical/High entry is a machine-wide plugin or skill outside this repository (Medium entries not triaged) |
 | skill-audit (data/SKILL.md) | 75/100 keyword heuristics |
-| skillspector (no LLM, data/) | 100/100 heuristic score |
-| mcps-audit | 15 Critical, 226 High, 653 Medium, 3 Low; pattern matches, not triaged one by one |
+| skillspector (no LLM, data/) | 100/100: 0 Critical, 13 High, 8 Medium, 1 Low |
+| mcps-audit | Clean `git archive` of HEAD: 15 Critical, 226 High, 653 Medium, 3 Low. Pre-merge (75e9db3): 15 / 226 / 652 / 3 |
 
 Not run: CodeQL (no workflow), mcp-scan (opt-in), skillspector LLM mode, Jev triage (opt-in).
 
@@ -40,10 +40,13 @@ Not run: CodeQL (no workflow), mcp-scan (opt-in), skillspector LLM mode, Jev tri
 - Trivy: `.claude/worktrees/great-grothendieck-d2ff01/uv.lock` (old local worktree, not part of the
   repository) has docutils 0.22.4 (CVE-2026-144963 High, CVE-2026-144966 Medium) and pypdf 6.21.4
   (CVE-2026-150312 High). The tracked `uv.lock` is clean.
-- skill-audit, skillspector: heuristics on `src/notebooklm_tools/data`; this merge changed only the version
-  in `SKILL.md` and `AGENTS_SECTION.md`.
-- mcps-audit: only the AS-001 Critical hits shown in its summary were checked (`scripts/inject_cookies_and_inspect.py`,
-  `scripts/inspect_upload_dom.py`): browser-side JavaScript in developer scripts. The rest is not verified.
+- skill-audit, skillspector: heuristic hits on `src/notebooklm_tools/data`. This merge changed only the version
+  in `SKILL.md` and `AGENTS_SECTION.md`, so the hits are not new. They were not verified as false positives.
+- mcps-audit, compared by rule, severity, file and line text: the only new finding is one AS-010 Medium on
+  `tests/test_cdp_metadata_wait.py`. Critical hits (AS-001 dynamic execution, AS-005) read as pattern false
+  positives: browser JavaScript in developer scripts, `subprocess.run` with fixed arguments, test `exec`
+  and `__import__`, and HTML tags quoted in comments. High and Medium were sampled by rule, not reviewed one
+  by one; apart from that AS-010 hit they predate this merge.
 
 ## Independent validation
 
