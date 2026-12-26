@@ -904,7 +904,7 @@ def test_flow_add_all_already_connected_still_offers_gemini_app_without_crashing
     monkeypatch, capsys
 ):
     targets = [
-        setup_wizard.SetupTarget("codex", "Codex", True, True, Path("/tmp/config.toml"), "agents")
+        setup_wizard.SetupTarget("codex", "Codex", True, True, Path("/tmp/config.toml"), "agents")  # nosec B108  # mocked path string; no file is created
     ]
     monkeypatch.setattr(setup_wizard, "scan_mcp_targets", lambda: targets)
     captured_choices = []
@@ -1141,7 +1141,12 @@ def test_setup_remove_gemini_app_prints_manual_note():
 
 def test_flow_add_gemini_app_with_auto_tool_runs_both(monkeypatch, capsys):
     target_cursor = setup_wizard.SetupTarget(
-        "cursor", "Cursor", True, False, Path("/tmp/cursor.json"), "cursor"
+        "cursor",
+        "Cursor",
+        True,
+        False,
+        Path("/tmp/cursor.json"),  # nosec B108  # mocked path string; no file is created
+        "cursor",
     )
     monkeypatch.setattr(setup_wizard, "scan_mcp_targets", lambda: [target_cursor])
     monkeypatch.setattr(
@@ -1161,7 +1166,11 @@ def test_flow_add_gemini_app_with_auto_tool_runs_both(monkeypatch, capsys):
             ran.extend(ids)
             or [
                 setup_wizard.SetupResult(
-                    "cursor", "configured", Path("/tmp/cursor.json"), (), "Configured"
+                    "cursor",
+                    "configured",
+                    Path("/tmp/cursor.json"),  # nosec B108  # mocked path string; no file is created
+                    (),
+                    "Configured",
                 )
             ]
         ),

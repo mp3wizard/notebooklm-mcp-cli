@@ -185,27 +185,39 @@ class TestDownloadAsync:
 
     @pytest.mark.asyncio
     async def test_download_audio_as_video(self, mock_client):
-        mock_client.download_audio = AsyncMock(return_value="/tmp/show.mp4")
+        mock_client.download_audio = AsyncMock(return_value="/tmp/show.mp4")  # nosec B108  # mocked path string; no file is created
         result = await download_async(
-            mock_client, "nb-1", "audio", "/tmp/show.mp4", audio_format="video"
+            mock_client,
+            "nb-1",
+            "audio",
+            "/tmp/show.mp4",
+            audio_format="video",  # nosec B108  # mocked path string; no file is created
         )
         assert result["artifact_type"] == "audio"
-        assert result["path"] == "/tmp/show.mp4"
+        assert result["path"] == "/tmp/show.mp4"  # nosec B108  # mocked path string; no file is created
         mock_client.download_audio.assert_awaited_once_with(
-            "nb-1", "/tmp/show.mp4", None, progress_callback=None, as_video=True
+            "nb-1",
+            "/tmp/show.mp4",
+            None,
+            progress_callback=None,
+            as_video=True,  # nosec B108  # mocked path string; no file is created
         )
 
     @pytest.mark.asyncio
     async def test_download_audio_video_rejects_audio_extension(self, mock_client):
         with pytest.raises(ValidationError, match="MP4 video"):
             await download_async(
-                mock_client, "nb-1", "audio", "/tmp/show.m4a", audio_format="video"
+                mock_client,
+                "nb-1",
+                "audio",
+                "/tmp/show.m4a",
+                audio_format="video",  # nosec B108  # mocked path string; no file is created
             )
 
     @pytest.mark.asyncio
     async def test_download_audio_rejects_invalid_audio_format(self, mock_client):
         with pytest.raises(ValidationError, match="Invalid audio format"):
-            await download_async(mock_client, "nb-1", "audio", "/tmp/show.mp4", audio_format="wav")
+            await download_async(mock_client, "nb-1", "audio", "/tmp/show.mp4", audio_format="wav")  # nosec B108  # mocked path string; no file is created
 
     @pytest.mark.asyncio
     async def test_download_audio_video_missing_surfaces_clear_service_error(self, mock_client):
@@ -217,7 +229,11 @@ class TestDownloadAsync:
         )
         with pytest.raises(ServiceError) as exc_info:
             await download_async(
-                mock_client, "nb-1", "audio", "/tmp/show.mp4", audio_format="video"
+                mock_client,
+                "nb-1",
+                "audio",
+                "/tmp/show.mp4",
+                audio_format="video",  # nosec B108  # mocked path string; no file is created
             )
         assert "visualizer video" in exc_info.value.user_message.lower()
         assert "audio_format='audio'" in (exc_info.value.hint or "")

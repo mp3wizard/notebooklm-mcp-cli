@@ -21,6 +21,11 @@ Use it from your terminal or plug it into Claude, Codex, Antigravity, Gemini des
 
 ## What's New (mp3wizard fork)
 
+### Upstream sync (v0.21.3, 2026-12-26)
+- Gemini desktop app guided Local MCP setup (`nlm setup add gemini-app`)
+- Removed: Gemini CLI support in `nlm setup`, `nlm skill` and `nlm doctor`
+- CDP login waits briefly for the streamed account email and build label (#456)
+
 ### Upstream sync (v0.21.2, 2026-12-22)
 - Security: credential helper now runs isolated from the project directory, and protected login stops instead of falling back to plaintext (v0.21.1, High)
 - Security: `confirm=True` gates for `notebook_share_public`, `notebook_share_invite`, MCP file upload, `batch(action="studio")` and pipeline Studio steps; `notebook_delete` removed from pipelines; sensitive-path denylist for uploads (v0.21.2)

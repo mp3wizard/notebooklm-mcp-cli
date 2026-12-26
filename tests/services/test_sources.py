@@ -362,7 +362,7 @@ class TestAddSource:
         requested_path = "~missing-user/document.pdf"
         monkeypatch.setattr(
             "notebooklm_tools.services.sources.validate_file_upload_path",
-            lambda _path: Path("/tmp/document.pdf"),
+            lambda _path: Path("/tmp/document.pdf"),  # nosec B108  # mocked path string; no file is created
         )
         mock_client.add_file.side_effect = RuntimeError("upload failed")
 

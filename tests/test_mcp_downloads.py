@@ -235,13 +235,13 @@ def test_download_artifact_forwards_comic_png_and_pages():
     mock_client = MagicMock()
     service_result = {
         "artifact_type": "comic",
-        "path": "/tmp/comic_pages",
-        "files": ["/tmp/comic_pages/page_02.png"],
+        "path": "/tmp/comic_pages",  # nosec B108  # mocked path string; no file is created
+        "files": ["/tmp/comic_pages/page_02.png"],  # nosec B108  # mocked path string; no file is created
         "page_count": 5,
         "pages": [
             {
                 "page": 2,
-                "path": "/tmp/comic_pages/page_02.png",
+                "path": "/tmp/comic_pages/page_02.png",  # nosec B108  # mocked path string; no file is created
                 "width": 2688,
                 "height": 1512,
                 "caption": "p2",
@@ -265,7 +265,7 @@ def test_download_artifact_forwards_comic_png_and_pages():
         )
 
     assert result["status"] == "success"
-    assert result["files"] == ["/tmp/comic_pages/page_02.png"]
+    assert result["files"] == ["/tmp/comic_pages/page_02.png"]  # nosec B108  # mocked path string; no file is created
     assert result["page_count"] == 5
     download_async.assert_awaited_once_with(
         mock_client,
@@ -288,7 +288,7 @@ def test_download_artifact_forwards_comic_png_and_pages():
 
 def test_download_artifact_forwards_audio_video_format():
     mock_client = MagicMock()
-    service_result = {"artifact_type": "audio", "path": "/tmp/show.mp4"}
+    service_result = {"artifact_type": "audio", "path": "/tmp/show.mp4"}  # nosec B108  # mocked path string; no file is created
 
     with (
         patch("notebooklm_tools.mcp.tools.downloads.get_client", return_value=mock_client),
@@ -314,7 +314,7 @@ def test_download_artifact_forwards_comic_uniform_pages():
     mock_client = MagicMock()
     service_result = {
         "artifact_type": "comic",
-        "path": "/tmp/comic.pdf",
+        "path": "/tmp/comic.pdf",  # nosec B108  # mocked path string; no file is created
         "mixed_page_sizes": False,
         "uniform_pages_applied": True,
         "scaled_page_count": 3,

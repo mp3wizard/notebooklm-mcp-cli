@@ -641,14 +641,17 @@ class TestDownloadMixinMethods:
             ],
         ]
         mixin._list_raw = Mock(return_value=[artifact])
-        mixin._download_url = AsyncMock(return_value="/tmp/show.mp4")
+        mixin._download_url = AsyncMock(return_value="/tmp/show.mp4")  # nosec B108  # mocked path string; no file is created
 
         result = await mixin.download_audio(
-            "nb-1", "/tmp/show.mp4", artifact_id="imm-1", as_video=True
+            "nb-1",
+            "/tmp/show.mp4",
+            artifact_id="imm-1",
+            as_video=True,  # nosec B108  # mocked path string; no file is created
         )
 
-        assert result == "/tmp/show.mp4"
-        mixin._download_url.assert_awaited_once_with(video_url, "/tmp/show.mp4", None)
+        assert result == "/tmp/show.mp4"  # nosec B108  # mocked path string; no file is created
+        mixin._download_url.assert_awaited_once_with(video_url, "/tmp/show.mp4", None)  # nosec B108  # mocked path string; no file is created
 
     @pytest.mark.asyncio
     async def test_download_audio_as_video_raises_when_visualizer_missing(self):
@@ -657,7 +660,7 @@ class TestDownloadMixinMethods:
         mixin._download_url = AsyncMock()
 
         with pytest.raises(ArtifactDownloadError, match="No visualizer video"):
-            await mixin.download_audio("nb-1", "/tmp/show.mp4", artifact_id="art-1", as_video=True)
+            await mixin.download_audio("nb-1", "/tmp/show.mp4", artifact_id="art-1", as_video=True)  # nosec B108  # mocked path string; no file is created
 
         mixin._download_url.assert_not_awaited()
 
