@@ -2,6 +2,7 @@
 
 import typer
 from rich.table import Table
+from rich.text import Text
 
 from notebooklm_tools.cli.utils import make_console
 from notebooklm_tools.services.errors import ServiceError
@@ -31,7 +32,7 @@ def _print_batch_result(result: dict) -> None:
         else:
             status = "[red]\u2717[/red]"
             details = item.get("error", "Unknown error")[:80]
-        table.add_row(title, status, details)
+        table.add_row(Text(title), status, Text(details))
 
     console.print(table)
 
@@ -58,7 +59,7 @@ def batch_query(
             result = batch_service.batch_query(client, query, names, tag_list, all_notebooks)
         _print_batch_result(result)
     except ServiceError as e:
-        console.print(f"[red]Error:[/red] {e.user_message}")
+        console.print("[red]Error:[/red]", Text(e.user_message))
         raise typer.Exit(1) from e
 
 
@@ -84,7 +85,7 @@ def batch_add_source(
             result = batch_service.batch_add_source(client, url, names, tag_list, all_notebooks)
         _print_batch_result(result)
     except ServiceError as e:
-        console.print(f"[red]Error:[/red] {e.user_message}")
+        console.print("[red]Error:[/red]", Text(e.user_message))
         raise typer.Exit(1) from e
 
 
@@ -104,7 +105,7 @@ def batch_create(
             result = batch_service.batch_create(client, title_list)
         _print_batch_result(result)
     except ServiceError as e:
-        console.print(f"[red]Error:[/red] {e.user_message}")
+        console.print("[red]Error:[/red]", Text(e.user_message))
         raise typer.Exit(1) from e
 
 
@@ -120,20 +121,28 @@ def batch_delete(
     from notebooklm_tools.cli.utils import get_client
     from notebooklm_tools.services import batch as batch_service
 
-    if not confirm:
-        typer.confirm("This will PERMANENTLY delete multiple notebooks. Continue?", abort=True)
-        confirm = True
-
     try:
         client = get_client()
         names = [n.strip() for n in notebooks.split(",") if n.strip()] if notebooks else None
         tag_list = [t.strip() for t in tags.split(",") if t.strip()] if tags else None
 
+        approved_ids = None
+        if not confirm:
+            targets = batch_service.preview_batch_delete(client, names, tag_list)
+            approved_ids = [nb_id for nb_id, _ in targets]
+            for nb_id, title in targets:
+                console.print(f"  {title or '(untitled)'} ({nb_id})", markup=False, emoji=False)
+            confirm = typer.confirm(
+                f"Permanently delete the {len(targets)} listed notebook(s)?", abort=True
+            )
+
         with console.status("[dim]Deleting notebooks...[/dim]"):
-            result = batch_service.batch_delete(client, names, tag_list, confirm=True)
+            result = batch_service.batch_delete(
+                client, names, tag_list, confirm=confirm, approved_ids=approved_ids
+            )
         _print_batch_result(result)
     except ServiceError as e:
-        console.print(f"[red]Error:[/red] {e.user_message}")
+        console.print("[red]Error:[/red]", Text(e.user_message))
         raise typer.Exit(1) from e
 
 
@@ -163,5 +172,5 @@ def batch_studio(
             )
         _print_batch_result(result)
     except ServiceError as e:
-        console.print(f"[red]Error:[/red] {e.user_message}")
+        console.print("[red]Error:[/red]", Text(e.user_message))
         raise typer.Exit(1) from e
