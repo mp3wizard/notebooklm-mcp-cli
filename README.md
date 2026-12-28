@@ -21,6 +21,13 @@ Use it from your terminal or plug it into Claude, Codex, Antigravity, Gemini des
 
 ## What's New (mp3wizard fork)
 
+### Upstream sync (v0.21.4, 2026-12-28)
+- Notebook tags made of several words match as a whole phrase (#458). `machine learning` no longer matches `machine` or `learning`
+- Batch delete shows the notebooks first; MCP returns `approved_ids` to pass back with `confirm=True`
+- Terminal output keeps literal text such as `[tool.ruff]` or `:x:` (#461)
+- Security: `NOTEBOOKLM_BASE_URL` rejects credentials, other ports, paths and query strings; RPC override values stay out of load-time logs
+- Fork: the batch delete preview shows current notebook titles and strips control characters
+
 ### Upstream sync (v0.21.3, 2026-12-26)
 - Gemini desktop app guided Local MCP setup (`nlm setup add gemini-app`)
 - Removed: Gemini CLI support in `nlm setup`, `nlm skill` and `nlm doctor`

@@ -131,7 +131,10 @@ def batch_delete(
             targets = batch_service.preview_batch_delete(client, names, tag_list)
             approved_ids = [nb_id for nb_id, _ in targets]
             for nb_id, title in targets:
-                console.print(f"  {title or '(untitled)'} ({nb_id})", markup=False, emoji=False)
+                # Newlines, ANSI escapes and bidi overrides could forge the list being approved.
+                line = f"  {title or '(untitled)'} ({nb_id})"
+                safe = "".join(c if c.isprintable() else " " for c in line)
+                console.print(safe, markup=False, emoji=False)
             confirm = typer.confirm(
                 f"Permanently delete the {len(targets)} listed notebook(s)?", abort=True
             )

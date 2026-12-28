@@ -274,3 +274,36 @@ def test_batch_delete_rejects_multiple_selectors(mock_client, overlapping_tags):
     with pytest.raises(ValidationError, match="Ambiguous"):
         batch_delete(mock_client, notebook_names=["nb-4"], tags=["machine learning"], confirm=True)
     mock_client.delete_notebook.assert_not_called()
+
+
+def test_delete_preview_shows_live_title_not_cached_tag_title():
+    from notebooklm_tools.services.batch import preview_batch_delete
+
+    with (
+        patch(
+            "notebooklm_tools.services.batch._resolve_targets",
+            return_value=[("nb-1", "Scratch")],
+        ),
+        patch(
+            "notebooklm_tools.services.notebooks.list_notebooks",
+            return_value={"notebooks": [{"id": "nb-1", "title": "Thesis"}]},
+        ),
+    ):
+        assert preview_batch_delete(MagicMock(), tags=["old"]) == [("nb-1", "Thesis")]
+
+
+def test_delete_preview_strips_control_characters_from_titles():
+    from typer.testing import CliRunner
+
+    from notebooklm_tools.cli.commands.batch import app
+
+    with (
+        patch("notebooklm_tools.cli.utils.get_client"),
+        patch(
+            "notebooklm_tools.services.batch.preview_batch_delete",
+            return_value=[("nb-1", "A\x1b[2K\nB\u202e")],
+        ),
+    ):
+        result = CliRunner().invoke(app, ["delete", "--tags", "x"], input="n\n")
+    assert "A [2K B  (nb-1)" in result.output
+    assert "\x1b" not in result.output

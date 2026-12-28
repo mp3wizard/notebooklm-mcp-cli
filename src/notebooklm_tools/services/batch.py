@@ -1,5 +1,6 @@
 """Batch operations service — perform operations across multiple notebooks."""
 
+import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any
 
@@ -205,7 +206,15 @@ def preview_batch_delete(
             "Ambiguous batch deletion.",
             user_message="Select notebooks by name or by tag, not both.",
         )
-    return _resolve_targets(client, notebook_names, tags, all_notebooks=False)
+    targets = _resolve_targets(client, notebook_names, tags, all_notebooks=False)
+    if tags:
+        # Tag titles are cached in tags.json and may be stale or caller-supplied.
+        # The user approves deletion by name, so show the live one. No result cap:
+        # the default of 100 would leave later notebooks with their cached title.
+        listed = notebooks_service.list_notebooks(client, max_results=sys.maxsize)
+        live = {nb["id"]: nb["title"] for nb in listed["notebooks"]}
+        targets = [(nb_id, live.get(nb_id, title)) for nb_id, title in targets]
+    return targets
 
 
 def batch_delete(
