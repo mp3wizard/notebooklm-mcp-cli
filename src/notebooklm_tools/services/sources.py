@@ -4,7 +4,7 @@ import os
 import time
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 from ..core.client import NotebookLMClient
@@ -48,18 +48,31 @@ _SENSITIVE_FILES_LOWER = frozenset(entry.lower() for entry in _SENSITIVE_FILES)
 def _blocked_system_roots() -> tuple[Path, ...]:
     """Return OS system directories that local file uploads must never read."""
     roots: list[Path] = [
-        Path("/etc"),
-        Path("/private/etc"),
-        Path("/proc"),
-        Path("/sys"),
-        Path("/dev"),
-        Path("/Library/Keychains"),
         get_home_dir() / "Library" / "Keychains",
         get_storage_dir(),
     ]
+    if os.name != "nt":
+        # On Windows these would resolve to ordinary folders such as C:\dev.
+        roots += [
+            Path("/etc"),
+            Path("/private/etc"),
+            Path("/proc"),
+            Path("/sys"),
+            Path("/dev"),
+            Path("/Library/Keychains"),
+        ]
     if system_root := os.environ.get("SYSTEMROOT"):
         roots.append(Path(system_root) / "System32")
     return tuple(roots)
+
+
+def _reject_windows_device_path(path: Path) -> None:
+    # Device namespaces have different resolution rules from ordinary drive
+    # paths. Stripping the prefix could change which file gets opened.
+    if isinstance(path, PureWindowsPath) and path.as_posix().startswith(("//?/", "//./")):
+        raise ValidationError(
+            "Windows device paths are unsupported for uploads. Use a standard file path."
+        )
 
 
 def validate_file_upload_path(file_path: str) -> Path:
@@ -81,8 +94,11 @@ def validate_file_upload_path(file_path: str) -> Path:
         raise ValidationError("Invalid file path: NUL byte is not allowed.")
 
     try:
-        resolved_path = Path(file_path).expanduser().resolve()
-    except (RuntimeError, ValueError) as e:
+        path = Path(file_path).expanduser()
+        _reject_windows_device_path(path)
+        resolved_path = path.resolve()
+        _reject_windows_device_path(resolved_path)
+    except (OSError, RuntimeError, ValueError) as e:
         raise ValidationError(f"Could not resolve file path '{file_path}': {e}") from e
 
     configured_dirs = os.environ.get("NOTEBOOKLM_ALLOWED_FILE_DIRS", "")
