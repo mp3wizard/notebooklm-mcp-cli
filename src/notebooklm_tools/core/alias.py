@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -9,6 +10,10 @@ from typing import Any
 from filelock import FileLock
 
 from notebooklm_tools.utils.config import get_config_dir
+
+UUID_PATTERN = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+)
 
 
 class AliasEntry:
@@ -131,7 +136,12 @@ class AliasManager:
         Resolve an ID or alias to its value.
         If the input matches a known alias, return the aliased value.
         Otherwise return the input as-is.
+
+        A real ID is never remapped, so an alias named like a UUID cannot
+        redirect a command to another notebook.
         """
+        if UUID_PATTERN.match(id_or_alias):
+            return id_or_alias
         self._load()
         entry = self._aliases.get(id_or_alias)
         return entry.value if entry else id_or_alias

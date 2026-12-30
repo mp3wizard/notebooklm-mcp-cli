@@ -21,6 +21,12 @@ Use it from your terminal or plug it into Claude, Codex, Antigravity, Gemini des
 
 ## What's New (mp3wizard fork)
 
+### Upstream sync (v0.21.5, 2026-12-30)
+- CLI `chats`, `tag` and `pipeline` commands accept notebook aliases (#462)
+- Windows uploads work again from folders such as `C:\dev`, with stricter path checks (#464)
+- MCP `collection_create` and `collection_edit` accept `null` for optional fields (#465)
+- Fork: an alias or title can no longer redirect a notebook ID to another notebook; tags saved under an alias are kept
+
 ### Upstream sync (v0.21.4, 2026-12-28)
 - Notebook tags made of several words match as a whole phrase (#458). `machine learning` no longer matches `machine` or `learning`
 - Batch delete shows the notebooks first; MCP returns `approved_ids` to pass back with `confirm=True`

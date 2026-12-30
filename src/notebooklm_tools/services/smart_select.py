@@ -88,6 +88,21 @@ def _save_tags_unlocked(path: Path, tags: dict[str, TagEntry]) -> None:
             temp_path.unlink()
 
 
+def migrate_tag_key(old_key: str, notebook_id: str) -> None:
+    """Move tags saved under an alias name to the notebook ID it resolves to."""
+    if old_key == notebook_id:
+        return
+    path = _get_tags_path()
+    with _get_tags_lock(path):
+        all_tags = _load_tags_unlocked(path)
+        old = all_tags.pop(old_key, None)
+        if old is None:
+            return
+        entry = all_tags.setdefault(notebook_id, {**old, "notebook_id": notebook_id, "tags": []})
+        entry["tags"] = sorted(set(entry["tags"]) | set(old["tags"]))
+        _save_tags_unlocked(path, all_tags)
+
+
 def tag_add(
     notebook_id: str,
     tags: list[str],

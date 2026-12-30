@@ -9,6 +9,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from notebooklm_tools.core.alias import UUID_PATTERN
 from notebooklm_tools.core.auth import AuthManager
 from notebooklm_tools.core.client import NotebookLMClient
 from notebooklm_tools.core.exceptions import AuthenticationError
@@ -59,8 +60,9 @@ def _resolve_notebook(client: NotebookLMClient, notebook: str) -> tuple[str, str
             target = nb
             break
 
-    # Match title (case-insensitive substring)
-    if not target:
+    # Match title (case-insensitive substring). Never for an ID: a title that
+    # merely contains it must not become the target of a delete.
+    if not target and not UUID_PATTERN.match(notebook):
         matches = [nb for nb in notebooks if notebook.lower() in getattr(nb, "title", "").lower()]
         if len(matches) == 1:
             target = matches[0]

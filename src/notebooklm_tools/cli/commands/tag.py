@@ -27,7 +27,8 @@ def tag_add(
 ) -> None:
     """Add tags to a notebook."""
     try:
-        notebook_id = get_alias_manager().resolve(notebook_id)
+        alias, notebook_id = notebook_id, get_alias_manager().resolve(notebook_id)
+        smart_select_service.migrate_tag_key(alias, notebook_id)
         tag_list = [t.strip() for t in tags.split(",") if t.strip()]
         result = smart_select_service.tag_add(notebook_id, tag_list, title)
         console.print(
@@ -47,7 +48,8 @@ def tag_remove(
 ) -> None:
     """Remove tags from a notebook."""
     try:
-        notebook_id = get_alias_manager().resolve(notebook_id)
+        alias, notebook_id = notebook_id, get_alias_manager().resolve(notebook_id)
+        smart_select_service.migrate_tag_key(alias, notebook_id)
         tag_list = [t.strip() for t in tags.split(",") if t.strip()]
         result = smart_select_service.tag_remove(notebook_id, tag_list)
         if result["tags"]:
