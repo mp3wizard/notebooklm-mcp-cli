@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **MCP collections.** `collection_create` and `collection_edit` now accept `null` for optional fields. When editing a collection, `null` leaves the name or notebook list unchanged. An empty list still removes all notebooks from the collection without deleting them.
+- **Studio language in batch and pipeline.** `batch_studio` and pipeline `studio_create` steps now use the default language (`NOTEBOOKLM_HL` or the saved setting) instead of English. A language set on a pipeline step still wins.
+- **Notebook aliases in batch and cross-notebook commands.** Notebook name lists now resolve `nlm alias` names. A saved alias wins over a notebook title of the same text, and a notebook ID is never matched against titles, even when the notebook is not in the list.
 
 ### Changed
 
@@ -17,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Credits
 
-Thanks to [@vishalhabib99](https://github.com/vishalhabib99) for fixing optional collection fields ([#465](https://github.com/jacob-bd/gemini-notebook-mcp-cli/pull/465)). Dependabot supplied the release workflow update ([#466](https://github.com/jacob-bd/gemini-notebook-mcp-cli/pull/466)).
+Thanks to [@vishalhabib99](https://github.com/vishalhabib99) for fixing optional collection fields ([#465](https://github.com/jacob-bd/gemini-notebook-mcp-cli/pull/465)). Dependabot supplied the release workflow update ([#466](https://github.com/jacob-bd/gemini-notebook-mcp-cli/pull/466)). Thanks to [@hichembenamara](https://github.com/hichembenamara) for fixing the Studio language ([#467](https://github.com/jacob-bd/gemini-notebook-mcp-cli/pull/467)).
 
 ## [0.21.5] - 2026-12-28
 

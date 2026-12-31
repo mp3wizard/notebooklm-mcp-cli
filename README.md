@@ -21,6 +21,11 @@ Use it from your terminal or plug it into Claude, Codex, Antigravity, Gemini des
 
 ## What's New (mp3wizard fork)
 
+### Upstream sync (after v0.21.5, 2026-12-31)
+- Batch and pipeline Studio steps use your default language instead of English (#467)
+- Fork: batch and cross-notebook name lists accept notebook aliases
+- Fork: a notebook title equal to another notebook's ID can no longer redirect batch commands
+
 ### Upstream sync (v0.21.5, 2026-12-30)
 - CLI `chats`, `tag` and `pipeline` commands accept notebook aliases (#462)
 - Windows uploads work again from folders such as `C:\dev`, with stricter path checks (#464)
