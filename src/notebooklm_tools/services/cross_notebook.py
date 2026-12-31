@@ -2,6 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+from ..core.alias import UUID_PATTERN
 from ..core.client import NotebookLMClient
 from . import chat as chat_service
 from . import notebooks as notebooks_service
@@ -128,19 +129,25 @@ def _resolve_notebook_ids(
         seen_ids: set[str] = set()
         for name in notebook_names:
             # An alias from `nlm alias` wins over a notebook title of the same text.
-            name = get_alias_manager().resolve(name.strip())
-            # A real ID wins over another notebook whose title is that ID.
+            name = name.strip()
+            target_id = get_alias_manager().resolve(name).strip()
+            # An alias target or an ID is never looked up as a title, even when the
+            # notebook is not in the list: another notebook may be titled like it.
+            is_id = (
+                get_alias_manager().get_alias(name) is not None
+                or target_id in title_by_id
+                or UUID_PATTERN.match(target_id)
+            )
+            name = target_id
             matches = (
-                [(name, title_by_id[name])]
-                if name in title_by_id
-                else title_map.get(name.lower(), [])
+                [(name, title_by_id.get(name, name))] if is_id else title_map.get(name.lower(), [])
             )
             if len(matches) > 1:
                 raise ValidationError(
                     f"Ambiguous notebook title: {name!r}",
                     user_message=f"Multiple notebooks are named {name!r}. Specify a notebook ID.",
                 )
-            target = matches[0] if matches else (name.strip(), name.strip())
+            target = matches[0] if matches else (name, name)
             if target[0] not in seen_ids:
                 resolved.append(target)
                 seen_ids.add(target[0])

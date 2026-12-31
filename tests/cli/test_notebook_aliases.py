@@ -72,3 +72,27 @@ def test_batch_and_cross_names_resolve_aliases():
         resolved = cross_notebook._resolve_notebook_ids(MagicMock(), ["ai"])
 
     assert resolved == [(NOTEBOOK_ID, "ML")]
+
+
+@pytest.mark.parametrize("name", ["ai", NOTEBOOK_ID])
+def test_unlisted_id_is_not_matched_against_titles(name):
+    from notebooklm_tools.services import cross_notebook
+
+    # The target is not in the list (another profile, or past the first page).
+    listing = {"notebooks": [{"id": "other-id", "title": NOTEBOOK_ID}]}
+    with patch.object(cross_notebook.notebooks_service, "list_notebooks", return_value=listing):
+        resolved = cross_notebook._resolve_notebook_ids(MagicMock(), [name])
+
+    assert resolved == [(NOTEBOOK_ID, NOTEBOOK_ID)]
+
+
+@pytest.mark.parametrize("alias, value", [("self", "self"), ("padded", f" {NOTEBOOK_ID} ")])
+def test_saved_alias_value_is_used_as_the_id(alias, value):
+    from notebooklm_tools.services import cross_notebook
+
+    set_alias(alias, value, "notebook")
+    listing = {"notebooks": [{"id": "other-id", "title": alias}]}
+    with patch.object(cross_notebook.notebooks_service, "list_notebooks", return_value=listing):
+        resolved = cross_notebook._resolve_notebook_ids(MagicMock(), [alias])
+
+    assert resolved == [(value.strip(), value.strip())]
