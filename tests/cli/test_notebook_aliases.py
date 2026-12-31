@@ -56,3 +56,19 @@ def test_chats_delete_targets_the_alias_not_a_similar_title():
 
     assert NOTEBOOK_ID in result.stdout  # The prompt names the notebook, not the alias.
     client.delete_chat_history.assert_called_once_with(NOTEBOOK_ID, "conv-1")
+
+
+def test_batch_and_cross_names_resolve_aliases():
+    from notebooklm_tools.services import cross_notebook
+
+    listing = {
+        "notebooks": [
+            {"id": "other-id", "title": "ai"},  # titled like the alias
+            {"id": "third-id", "title": NOTEBOOK_ID},  # titled like the target ID
+            {"id": NOTEBOOK_ID, "title": "ML"},
+        ]
+    }
+    with patch.object(cross_notebook.notebooks_service, "list_notebooks", return_value=listing):
+        resolved = cross_notebook._resolve_notebook_ids(MagicMock(), ["ai"])
+
+    assert resolved == [(NOTEBOOK_ID, "ML")]

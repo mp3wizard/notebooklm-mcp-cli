@@ -7,6 +7,7 @@ from . import chat as chat_service
 from . import notebooks as notebooks_service
 from . import smart_select as smart_select_service
 from ._compat import TypedDict
+from .aliases import get_alias_manager
 from .errors import ValidationError
 
 
@@ -121,12 +122,19 @@ def _resolve_notebook_ids(
         title_map: dict[str, list[tuple[str, str]]] = {}
         for nb in all_nbs["notebooks"]:
             title_map.setdefault(nb["title"].strip().lower(), []).append((nb["id"], nb["title"]))
+        title_by_id = {nb["id"]: nb["title"] for nb in all_nbs["notebooks"]}
 
         resolved = []
         seen_ids: set[str] = set()
         for name in notebook_names:
-            name_lower = name.strip().lower()
-            matches = title_map.get(name_lower, [])
+            # An alias from `nlm alias` wins over a notebook title of the same text.
+            name = get_alias_manager().resolve(name.strip())
+            # A real ID wins over another notebook whose title is that ID.
+            matches = (
+                [(name, title_by_id[name])]
+                if name in title_by_id
+                else title_map.get(name.lower(), [])
+            )
             if len(matches) > 1:
                 raise ValidationError(
                     f"Ambiguous notebook title: {name!r}",
